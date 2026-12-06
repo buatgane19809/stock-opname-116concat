@@ -46,7 +46,7 @@ async fn jalan(req: Request) -> AppResult<Value> {
         "siapkan" => siapkan(&sheets, body.get("coba").and_then(Value::as_bool).unwrap_or(false)).await,
         "kunci" => kunci(&sheets, body.get("pasang").and_then(Value::as_bool)).await,
         "impor" => impor(&sheets, serde_json::from_value(body).map_err(|e| AppError::bad_request(format!("Data impor tidak valid: {e}")))?).await,
-        "sdm" => sdm_simpan(&sheets, body).await,
+        "sdm" => sdm_simpan(&sheets, &body).await,
         _ => Err(AppError::bad_request("Fungsi tidak dikenal.")),
     }
 }
@@ -273,44 +273,17 @@ async fn impor(sheets: &Sheets, body: BodyImpor) -> AppResult<Value> {
 // Simpan batch modul SDM (Absensi & Jadwal)
 // ---------------------------------------------------------------------------
 
-#[derive(Deserialize)]
-struct BodySdm {
-    #[serde(default)]
-    baris: Vec<BarisSdm>,
-}
-
-#[derive(Deserialize)]
-struct BarisSdm {
-    id: String,
-    #[serde(default = "default_tipe_sdm")]
-    tipe: String,
-    petugas: String,
-    #[serde(default)]
-    jenis: String,
-    #[serde(default)]
-    waktu: String,
-    #[serde(default)]
-    tanggal: String,
-    #[serde(default)]
-    minggu: String,
-    #[serde(default)]
-    hari: String,
-    #[serde(default)]
-    shift: String,
-}
-
-fn default_tipe_sdm() -> String {
-    "absensi".to_string()
-}
-
-async fn sdm_simpan(sheets: &Sheets, body: Value) -> AppResult<Value> {
-    let payload: BodySdm = serde_json::from_value(body)
-        .map_err(|e| AppError::bad_request(format!("Data SDM tidak valid: {e}")))?;
+async fn sdm_simpan(sheets: &Sheets, body: &Value) -> AppResult<Value> {
+    let items = body
+        .get("baris")
+        .and_then(Value::as_array)
+        .ok_or_else(|| AppError::bad_request("Data baris SDM tidak ditemukan."))?;
 
     let mut absensi = Vec::new();
     let mut jadwal = Vec::new();
-    for item in payload.baris {
-        if item.tipe == "jadwal" {
+    for item in items {
+        let tipe = item.get("tipe").and_then(Value::as_str).unwrap_or("absensi");
+        if tipe == "jadwal" {
             jadwal.push(item);
         } else {
             absensi.push(item);
@@ -322,22 +295,36 @@ async fn sdm_simpan(sheets: &Sheets, body: Value) -> AppResult<Value> {
     if !absensi.is_empty() {
         let ada = sheets.batch_get(&["SDM_Absensi!A2:A"], "FORMATTED_VALUE").await.unwrap_or_default();
         let eksisting = existing_ids(ada.first().map(Vec::as_slice).unwrap_or(&[]));
-        let nilai: Vec<Vec<Value>> = absensi
-            .into_iter()
-            .filter(|b| !eksisting.contains(&b.id))
-            .map(|b| vec![txt(&b.id), datetime_cell(&b.waktu), txt(&b.petugas), txt(&b.jenis), datetime_cell(&b.tanggal)])
-            .collect();
+        let mut nilai = Vec::new();
+        for b in absensi {
+            let id = b.get("id").and_then(Value::as_str).unwrap_or("").trim();
+            if id.is_empty() || eksisting.contains(id) {
+                continue;
+            }
+            let waktu = b.get("waktu").and_then(Value::as_str).unwrap_or("");
+            let petugas = b.get("petugas").and_then(Value::as_str).unwrap_or("");
+            let jenis = b.get("jenis").and_then(Value::as_str).unwrap_or("");
+            let tanggal = b.get("tanggal").and_then(Value::as_str).unwrap_or("");
+            nilai.push(vec![txt(id), datetime_cell(waktu), txt(petugas), txt(jenis), datetime_cell(tanggal)]);
+        }
         ditambah += sheets.append("SDM_Absensi", nilai).await?;
     }
 
     if !jadwal.is_empty() {
         let ada = sheets.batch_get(&["SDM_Jadwal!A2:A"], "FORMATTED_VALUE").await.unwrap_or_default();
         let eksisting = existing_ids(ada.first().map(Vec::as_slice).unwrap_or(&[]));
-        let nilai: Vec<Vec<Value>> = jadwal
-            .into_iter()
-            .filter(|b| !eksisting.contains(&b.id))
-            .map(|b| vec![txt(&b.id), txt(&b.minggu), txt(&b.petugas), txt(&b.hari), txt(&b.shift)])
-            .collect();
+        let mut nilai = Vec::new();
+        for b in jadwal {
+            let id = b.get("id").and_then(Value::as_str).unwrap_or("").trim();
+            if id.is_empty() || eksisting.contains(id) {
+                continue;
+            }
+            let minggu = b.get("minggu").and_then(Value::as_str).unwrap_or("");
+            let petugas = b.get("petugas").and_then(Value::as_str).unwrap_or("");
+            let hari = b.get("hari").and_then(Value::as_str).unwrap_or("");
+            let shift = b.get("shift").and_then(Value::as_str).unwrap_or("");
+            nilai.push(vec![txt(id), txt(minggu), txt(petugas), txt(hari), txt(shift)]);
+        }
         ditambah += sheets.append("SDM_Jadwal", nilai).await?;
     }
 
