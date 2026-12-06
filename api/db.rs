@@ -1,17 +1,12 @@
 //! Database & Migrasi (satu Serverless Function, dipanggil lewat rewrite di vercel.json):
 //!
 //! POST /api/db/siapkan  { "coba": true|false }
-//!      Periksa tab + judul kolom template. Yang belum ada dibuat. Tidak pernah menghapus/menimpa data.
-//!      coba = true: hanya laporan, tidak menulis apa pun.
 //! POST /api/db/kunci    { "pasang": true|false|null }
-//!      Pasang / lepas perlindungan "mode peringatan" di semua tab template. null = cek status saja.
 //! POST /api/impor/batch { "jenis": "barang|petugas|pemasok", "data": [...], "coba": bool }
-//!      Impor hasil migrasi. Buat tab Cadangan_YYYYMMDD_<Tab> dulu, kode/nama yang sudah ada dilewati.
 //! POST /api/db?f=sdm    { "baris": [...] }
-//!      Simpan batch absensi & jadwal modul SDM ke tab SDM_Absensi dan SDM_Jadwal.
 //! Header: Authorization: Bearer <token>
 
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 use so_core::induk::{self, Jenis, RUMUS_STOK, TEMPLATE};
 use so_core::*;
 use vercel_runtime::{Error, Request, run, service_fn};
@@ -44,22 +39,7 @@ async fn jalan(req: Request) -> AppResult<Value> {
     match f.as_str() {
         "siapkan" => siapkan(&sheets, body.get("coba").and_then(Value::as_bool).unwrap_or(false)).await,
         "kunci" => kunci(&sheets, body.get("pasang").and_then(Value::as_bool)).await,
-        "impor" => {
-            let jenis = body
-                .get("jenis")
-                .and_then(Value::as_str)
-                .ok_or_else(|| AppError::bad_request("Data impor tidak valid: jenis kosong"))?
-                .to_string();
-            let data: Vec> = body
-                .get("data")
-                .and_then(Value::as_array)
-                .ok_or_else(|| AppError::bad_request("Data impor tidak valid: data bukan array"))?
-                .iter()
-                .filter_map(|v| v.as_object().cloned())
-                .collect();
-            let coba = body.get("coba").and_then(Value::as_bool).unwrap_or(false);
-            impor(&sheets, BodyImpor { jenis, data, coba }).await
-        }
+        "impor" => impor(&sheets, &body).await,
         "sdm" => sdm_simpan(&sheets, &body).await,
         _ => Err(AppError::bad_request("Fungsi tidak dikenal.")),
     }
@@ -104,8 +84,8 @@ async fn siapkan(sheets: &Sheets, coba: bool) -> AppResult<Value> {
     let mut laporan = Vec::new();
     let mut tab_baru = Vec::new();
     let mut perlebar = Vec::new();
-    let mut tulis_raw: Vec<(String, Vec<Vec<Value>>)> = Vec::new();
-    let mut tulis_rumus: Vec<(String, Vec<Vec<Value>>)> = Vec::new();
+    let mut tulis_raw = Vec::new();
+    let mut tulis_rumus = Vec::new();
 
     for (tab, kolom) in TEMPLATE {
         let n = kolom.len();
@@ -238,15 +218,22 @@ async fn kunci(sheets: &Sheets, pasang: Option<bool>) -> AppResult<Value> {
 // Impor hasil migrasi
 // ---------------------------------------------------------------------------
 
-struct BodyImpor {
-    jenis: String,
-    data: Vec>,
-    coba: bool,
-}
+async fn impor(sheets: &Sheets, body: &Value) -> AppResult<Value> {
+    let jenis = body
+        .get("jenis")
+        .and_then(Value::as_str)
+        .ok_or_else(|| AppError::bad_request("Data impor tidak valid: jenis kosong"))?;
+    let data = body
+        .get("data")
+        .and_then(Value::as_array)
+        .ok_or_else(|| AppError::bad_request("Data impor tidak valid: data bukan array"))?
+        .iter()
+        .filter_map(|v| v.as_object().cloned())
+        .collect::<Vec<_>>();
+    let coba = body.get("coba").and_then(Value::as_bool).unwrap_or(false);
 
-async fn impor(sheets: &Sheets, body: BodyImpor) -> AppResult<Value> {
-    let j = Jenis::dari(&body.jenis)?;
-    if body.data.is_empty() || body.data.len() > 2000 {
+    let j = Jenis::dari(jenis)?;
+    if data.is_empty() || data.len() > 2000 {
         return Err(AppError::bad_request("Isi file kosong atau terlalu banyak (maksimal 2000 baris sekali impor)."));
     }
     let tabs = daftar_tab(sheets).await?;
@@ -255,10 +242,10 @@ async fn impor(sheets: &Sheets, body: BodyImpor) -> AppResult<Value> {
     };
     let range = format!("{}!A2:{}", j.tab(), induk::huruf(j.lebar() - 1));
     let ada = sheets.batch_get(&[&range], "FORMATTED_VALUE").await?.remove(0);
-    let r = induk::rencana(j, &ada, &body.data, &sheets.cfg.access_key, true);
+    let r = induk::rencana(j, &ada, &data, &sheets.cfg.access_key, true);
     let mut hasil = induk::laporan(&r);
-    if body.coba || r.ditambah == 0 {
-        hasil["coba"] = json!(body.coba);
+    if coba || r.ditambah == 0 {
+        hasil["coba"] = json!(coba);
         return Ok(hasil);
     }
 
