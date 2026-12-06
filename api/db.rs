@@ -7,12 +7,15 @@
 //!      Pasang / lepas perlindungan "mode peringatan" di semua tab template. null = cek status saja.
 //! POST /api/impor/batch { "jenis": "barang|petugas|pemasok", "data": [...], "coba": bool }
 //!      Impor hasil migrasi. Buat tab Cadangan_YYYYMMDD_<Tab> dulu, kode/nama yang sudah ada dilewati.
+//! POST /api/db?f=sdm    { "baris": [...] }
+//!      Simpan batch absensi & jadwal modul SDM ke tab SDM_Absensi dan SDM_Jadwal.
 //! Header: Authorization: Bearer <token>
 
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use so_core::induk::{self, Jenis, RUMUS_STOK, TEMPLATE};
 use so_core::*;
+use std::collections::HashSet;
 use vercel_runtime::{Error, Request, run, service_fn};
 
 #[tokio::main]
@@ -44,6 +47,7 @@ async fn jalan(req: Request) -> AppResult<Value> {
         "siapkan" => siapkan(&sheets, body.get("coba").and_then(Value::as_bool).unwrap_or(false)).await,
         "kunci" => kunci(&sheets, body.get("pasang").and_then(Value::as_bool)).await,
         "impor" => impor(&sheets, serde_json::from_value(body).map_err(|e| AppError::bad_request(format!("Data impor tidak valid: {e}")))?).await,
+        "sdm" => sdm_simpan(&sheets, body).await,
         _ => Err(AppError::bad_request("Fungsi tidak dikenal.")),
     }
 }
@@ -225,7 +229,7 @@ async fn kunci(sheets: &Sheets, pasang: Option<bool>) -> AppResult<Value> {
 #[derive(Deserialize)]
 struct BodyImpor {
     jenis: String,
-    data: Vec<Map<String, Value>>,
+    data: Vec>,
     #[serde(default)]
     coba: bool,
 }
@@ -264,4 +268,97 @@ async fn impor(sheets: &Sheets, body: BodyImpor) -> AppResult<Value> {
     hasil["cadangan"] = json!(nama);
     hasil["coba"] = json!(false);
     Ok(hasil)
+}
+
+// ---------------------------------------------------------------------------
+// Simpan batch modul SDM (Absensi & Jadwal)
+// ---------------------------------------------------------------------------
+
+#[derive(Deserialize)]
+struct BodySdm {
+    #[serde(default)]
+    baris: Vec<BarisSdm>,
+}
+
+#[derive(Deserialize)]
+struct BarisSdm {
+    id: String,
+    #[serde(default = "default_tipe_sdm")]
+    tipe: String,
+    petugas: String,
+    #[serde(default)]
+    jenis: String,
+    #[serde(default)]
+    waktu: String,
+    #[serde(default)]
+    tanggal: String,
+    #[serde(default)]
+    minggu: String,
+    #[serde(default)]
+    hari: String,
+    #[serde(default)]
+    shift: String,
+}
+
+fn default_tipe_sdm() -> String {
+    "absensi".to_string()
+}
+
+async fn sdm_simpan(sheets: &Sheets, body: Value) -> AppResult<Value> {
+    let payload: BodySdm = serde_json::from_value(body)
+        .map_err(|e| AppError::bad_request(format!("Data SDM tidak valid: {e}")))?;
+
+    let mut absensi = Vec::new();
+    let mut jadwal = Vec::new();
+    for item in payload.baris {
+        if item.tipe == "jadwal" {
+            jadwal.push(item);
+        } else {
+            absensi.push(item);
+        }
+    }
+
+    if !absensi.is_empty() {
+        let ada = sheets.batch_get(&["SDM_Absensi!A2:A"], "FORMATTED_VALUE").await.unwrap_or_default();
+        let mut eksisting = HashSet::new();
+        if let Some(rows) = ada.first() {
+            for r in rows {
+                let id_str = cell_str(r.first());
+                if !id_str.is_empty() {
+                    eksisting.insert(id_str);
+                }
+            }
+        }
+        let nilai: Vec<Vec<Value>> = absensi
+            .into_iter()
+            .filter(|b| !eksisting.contains(&b.id))
+            .map(|b| vec![json!(b.id), json!(b.waktu), json!(b.petugas), json!(b.jenis), json!(b.tanggal)])
+            .collect();
+        if !nilai.is_empty() {
+            sheets.append_rows("SDM_Absensi", nilai).await?;
+        }
+    }
+
+    if !jadwal.is_empty() {
+        let ada = sheets.batch_get(&["SDM_Jadwal!A2:A"], "FORMATTED_VALUE").await.unwrap_or_default();
+        let mut eksisting = HashSet::new();
+        if let Some(rows) = ada.first() {
+            for r in rows {
+                let id_str = cell_str(r.first());
+                if !id_str.is_empty() {
+                    eksisting.insert(id_str);
+                }
+            }
+        }
+        let nilai: Vec<Vec<Value>> = jadwal
+            .into_iter()
+            .filter(|b| !eksisting.contains(&b.id))
+            .map(|b| vec![json!(b.id), json!(b.minggu), json!(b.petugas), json!(b.hari), json!(b.shift)])
+            .collect();
+        if !nilai.is_empty() {
+            sheets.append_rows("SDM_Jadwal", nilai).await?;
+        }
+    }
+
+    Ok(json!({ "ok": true }))
 }
