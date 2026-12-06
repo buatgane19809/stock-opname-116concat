@@ -1,37 +1,80 @@
 @import 'tailwindcss';
+@import './styles/portal.css';
+
+/* Mode gelap pakai kelas .dark di <html> (bisa diganti dari aplikasi) */
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --brand: #6f4e37;
+  --brand: #0a84ff;
+  --brand2: #ff5e7e;
+  --s50: #f7f7f9; --s100: #f1f1f4; --s200: #e3e3e8; --s300: #c7c7cc; --s400: #aeaeb2;
+  --s500: #8e8e93; --s600: #6e6e73; --s700: #48484a; --s800: #2c2c2e; --s900: #111113;
+  --st-ok: #0a8a1f; --st-warn: #a86f00; --st-bad: #d0302a; --st-info: #1d64b3; --st-lebih: #b4571f;
+  --bg-ok: rgba(52, 199, 89, 0.12); --bg-warn: rgba(255, 179, 0, 0.16); --bg-bad: rgba(255, 59, 48, 0.1); --bg-info: rgba(10, 132, 255, 0.1);
+  --t-em50: #ecfdf5; --t-em100: #d1fae5; --t-ro50: #fff1f2; --t-ro100: #ffe4e6; --t-am50: #fffbeb; --t-am100: #fef3c7;
+}
+.dark {
+  --s50: #1f1f23; --s100: #242428; --s200: #333338; --s300: #48484d; --s400: #63636a;
+  --s500: #8e8e93; --s600: #98989f; --s700: #c7c7cc; --s800: #e5e5ea; --s900: #f5f5f7;
+  --st-ok: #4ade80; --st-warn: #ffb547; --st-bad: #ff7a72; --st-info: #6cb4ff; --st-lebih: #ffa071;
+  --t-em50: rgba(52, 199, 89, 0.12); --t-em100: rgba(52, 199, 89, 0.2); --t-ro50: rgba(255, 59, 48, 0.12);
+  --t-ro100: rgba(255, 59, 48, 0.2); --t-am50: rgba(255, 149, 0, 0.12); --t-am100: rgba(255, 149, 0, 0.2);
+  color-scheme: dark;
 }
 
+/* Palet abu-abu Tailwind diarahkan ke token, jadi semua halaman ikut mode gelap */
 @theme inline {
   --color-brand: var(--brand);
+  --color-brand2: var(--brand2);
   --color-brand-dark: color-mix(in oklab, var(--brand) 70%, black);
-  --color-brand-soft: color-mix(in oklab, var(--brand) 14%, white);
+  --color-brand-soft: color-mix(in oklab, var(--brand) 14%, var(--card));
+  --color-card: var(--card);
+  --color-card2: var(--card2);
+  --color-ink: var(--ink);
+  --color-ink2: var(--ink2);
+  --color-ink3: var(--ink3);
+  --color-lime: var(--lime);
+  --color-stone-50: var(--s50);
+  --color-stone-100: var(--s100);
+  --color-stone-200: var(--s200);
+  --color-stone-300: var(--s300);
+  --color-stone-400: var(--s400);
+  --color-stone-500: var(--s500);
+  --color-stone-600: var(--s600);
+  --color-stone-700: var(--s700);
+  --color-stone-800: var(--s800);
+  --color-stone-900: var(--s900);
+  --color-emerald-50: var(--t-em50);
+  --color-emerald-100: var(--t-em100);
+  --color-rose-50: var(--t-ro50);
+  --color-rose-100: var(--t-ro100);
+  --color-amber-50: var(--t-am50);
+  --color-amber-100: var(--t-am100);
+  --font-sans: var(--font);
 }
 
 html,
 body {
-  -webkit-tap-highlight-color: transparent;
-  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   overscroll-behavior-y: none;
 }
 
 @layer components {
-  .card {
-    @apply bg-white rounded-3xl p-4 shadow-sm border border-stone-200/70;
-  }
   .lbl {
-    @apply block text-sm font-medium text-stone-600 mb-1;
+    @apply block text-[13px] font-medium text-ink2 mb-1;
   }
   .field {
-    @apply w-full h-12 px-3 rounded-xl border-2 border-stone-200 bg-white outline-none focus:border-brand text-base;
+    @apply w-full h-11 px-3 rounded-lg bg-card text-ink text-base outline-none;
+    box-shadow: 0 0 0 1px var(--line);
+  }
+  .field:focus {
+    box-shadow: 0 0 0 2px var(--brand);
   }
   .btn-primary {
-    @apply h-14 rounded-2xl bg-brand text-white font-semibold active:opacity-85 disabled:opacity-50;
+    @apply h-12 rounded-lg bg-brand text-white font-semibold active:opacity-85 disabled:opacity-50;
+    box-shadow: 0 8px 20px -8px var(--brand);
   }
   .btn-ghost {
-    @apply h-14 rounded-2xl bg-stone-100 text-stone-700 font-medium active:bg-stone-200;
+    @apply h-12 rounded-lg bg-card2 text-ink font-medium;
   }
 }
 
@@ -53,7 +96,7 @@ body {
 }
 
 /* ===== Dokumen cetak (A4) ===== */
-.sheet {
+.a4 {
   width: 210mm;
   min-height: 297mm;
   padding: 16mm 16mm;
@@ -73,7 +116,7 @@ body {
   margin: 0;
 }
 @media print {
-  .sheet {
+  .a4 {
     width: auto;
     min-height: auto;
     zoom: 1 !important;
@@ -86,3 +129,33 @@ body {
 
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* ===== Dashboard saat disimpan PDF / dicetak ===== */
+@media print {
+  html,
+  body {
+    background: #fff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .dash {
+    padding: 10mm;
+    font-size: 12px;
+  }
+  .dash .card {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+}
+
+/* Mode gelap: teks status Tailwind dibuat lebih terang supaya terbaca di latar gelap */
+@layer utilities {
+  .dark .text-rose-600, .dark .text-rose-700 { color: #fb7185; }
+  .dark .text-emerald-600, .dark .text-emerald-700, .dark .text-emerald-800 { color: #34d399; }
+  .dark .text-amber-600, .dark .text-amber-700, .dark .text-amber-800 { color: #fbbf24; }
+}
+/* Toast di HP: muncul dari bawah (di atas tombol Kirim hasil) supaya tidak menutupi judul */
+@media (max-width: 760px) {
+  .toast { top: auto; bottom: calc(150px + env(safe-area-inset-bottom)); max-width: calc(100vw - 32px); width: max-content; transform: translate(-50%, calc(100% + 170px)); }
+  .toast.show { transform: translate(-50%, 0); }
+}

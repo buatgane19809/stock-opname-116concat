@@ -41,7 +41,7 @@ async fn load(req: Request) -> AppResult<Value> {
 
     let data = sheets
         .batch_get(
-            &["Master_Barang!A2:L", "Petugas!A2:C", "Pengaturan!A2:B", "Supplier!A2:C"],
+            &["Master_Barang!A2:L", "Petugas!A2:C", "Pengaturan!A2:B", "Supplier!A2:D"],
             "UNFORMATTED_VALUE",
         )
         .await?;
@@ -86,10 +86,10 @@ async fn load(req: Request) -> AppResult<Value> {
         }
     }
 
-    // Supplier: Nama | No_WA | Keterangan  (untuk kirim Surat Permintaan lewat wa.me)
+    // Supplier (Pemasok): Nama | No_WA | Keterangan | Aktif  (untuk kirim Surat Permintaan lewat wa.me)
     let supplier: Vec<Value> = data[3]
         .iter()
-        .filter(|r| !cell_str(r.first()).is_empty())
+        .filter(|r| !cell_str(r.first()).is_empty() && is_active(r.get(3)))
         .map(|r| json!({ "nama": cell_str(r.first()), "wa": cell_str(r.get(1)), "ket": cell_str(r.get(2)) }))
         .collect();
 

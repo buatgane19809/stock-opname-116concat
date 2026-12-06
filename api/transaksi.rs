@@ -4,7 +4,7 @@
 //!
 //! Header: Authorization: Bearer <token>
 //! Body: { "docs": [ { id, jenis: "MASUK"|"KELUAR"|"ORDER", noDok, tanggal, pihak, keterangan,
-//!                     timestamp, items: [ { sku, nama, satuan, qty, catatan } ] } ] }
+//!                     timestamp, tujuan?, refNo?, items: [ { sku, nama, satuan, qty, catatan } ] } ] }
 
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -44,6 +44,12 @@ struct Doc {
     pihak: String,
     #[serde(default)]
     keterangan: String,
+    /// Barang keluar: DIJUAL | DIPAKAI | RETUR | RUSAK | TRANSFER | LAINNYA
+    #[serde(default)]
+    tujuan: String,
+    /// Terima barang: No. Surat Permintaan acuan
+    #[serde(default)]
+    ref_no: Option<String>,
     items: Vec<Item>,
 }
 
@@ -84,7 +90,8 @@ async fn save(req: Request) -> AppResult<Value> {
     }
 
     let sheets = Sheets::connect(cfg).await?;
-    // Kolom: Timestamp | Tanggal | No_Dokumen | Petugas | SKU | Nama_Barang | Satuan | Qty | Pihak | Keterangan | Catatan_Item | ID_Entri
+    // Kolom: Timestamp | Tanggal | No_Dokumen | Petugas | SKU | Nama_Barang | Satuan | Qty | Pihak | Keterangan | Catatan_Item | ID_Entri | Tujuan_Ref
+    // Tujuan_Ref = tujuan barang keluar (DIJUAL/DIPAKAI/RETUR/...) atau No. Surat Permintaan acuan untuk barang masuk.
     let ranges: Vec<String> = idx_used.iter().map(|&i| format!("{}!L2:L", JENIS[i].1)).collect();
     let range_refs: Vec<&str> = ranges.iter().map(|s| s.as_str()).collect();
     let id_data = sheets.batch_get(&range_refs, "UNFORMATTED_VALUE").await?;
@@ -118,6 +125,7 @@ async fn save(req: Request) -> AppResult<Value> {
                     txt(&d.keterangan),
                     txt(&it.catatan),
                     txt(&id),
+                    txt(if jenis == "KELUAR" { d.tujuan.trim() } else { d.ref_no.as_deref().unwrap_or("").trim() }),
                 ]);
             }
         }

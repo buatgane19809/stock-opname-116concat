@@ -15,7 +15,7 @@ const QtyInput = forwardRef<HTMLInputElement, Props>(function QtyInput({ value, 
   }
   return (
     <div className="flex items-stretch gap-2">
-      <button type="button" onClick={() => step(-1)} className="w-14 rounded-2xl bg-stone-100 active:bg-stone-200 grid place-items-center" aria-label="Kurangi">
+      <button type="button" onClick={() => step(-1)} className="w-14 rounded-lg bg-stone-100 active:bg-stone-200 grid place-items-center" aria-label="Kurangi">
         <IconMinus />
       </button>
       <div className="relative flex-1">
@@ -29,11 +29,11 @@ const QtyInput = forwardRef<HTMLInputElement, Props>(function QtyInput({ value, 
           onKeyDown={(e) => e.key === 'Enter' && onEnter?.()}
           onFocus={(e) => e.target.select()}
           placeholder="0"
-          className="w-full h-16 text-center text-3xl font-bold rounded-2xl border-2 border-stone-200 focus:border-brand outline-none"
+          className="w-full h-16 text-center text-3xl font-bold rounded-lg border-2 border-stone-200 focus:border-brand outline-none"
         />
         {satuan && <span className="absolute right-3 bottom-1.5 text-xs text-stone-400">{satuan}</span>}
       </div>
-      <button type="button" onClick={() => step(1)} className="w-14 rounded-2xl bg-brand text-white active:opacity-80 grid place-items-center" aria-label="Tambah">
+      <button type="button" onClick={() => step(1)} className="w-14 rounded-lg bg-brand text-white active:opacity-80 grid place-items-center" aria-label="Tambah">
         <IconPlus />
       </button>
     </div>

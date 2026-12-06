@@ -1,7 +1,9 @@
+import JudulHalaman from '../components/JudulHalaman'
+import { pesanHasilWa } from '../lib/notif'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useApp } from '../lib/app'
 import { store } from '../lib/store'
-import { JENIS_INFO, type Doc, type DocItem, type Draft, type Item, type Jenis } from '../lib/types'
+import { JENIS_INFO, TUJUAN_INFO, docTitle, type Doc, type DocItem, type Draft, type Item, type Jenis, type Tujuan } from '../lib/types'
 import { docNumber, fmtQty, nowStamp, today, uid, vibrate } from '../lib/util'
 import ItemPicker, { type PickerHandle } from '../components/ItemPicker'
 import JumlahInput, { type Jumlah } from '../components/JumlahInput'
@@ -10,7 +12,7 @@ import { IconPrint, IconTrash, IconWa } from '../components/Icons'
 import { openWa, openWaSelisih, selisihPenerimaan } from '../lib/wa'
 import { brand } from '../lib/brand'
 
-const emptyDraft = (): Draft => ({ tanggal: today(), pihak: '', keterangan: '', items: [] })
+const emptyDraft = (jenis?: Jenis, tujuan?: Tujuan): Draft => ({ tanggal: today(), pihak: '', keterangan: '', items: [], tujuan: jenis === 'KELUAR' ? (tujuan ?? 'DIPAKAI') : undefined })
 
 const ACCENT: Record<Jenis, string> = {
   MASUK: 'bg-emerald-600',
@@ -25,7 +27,7 @@ export default function Transaksi({ jenis }: { jenis: Jenis }) {
   const namaUsaha = master?.pengaturan?.Nama_Usaha || brand.name
   const suppliers = master?.supplier ?? []
   const [orders, setOrders] = useState<Doc[]>([])
-  const [draft, setDraft] = useState<Draft>(emptyDraft)
+  const [draft, setDraft] = useState<Draft>(() => emptyDraft(jenis))
   const [loaded, setLoaded] = useState(false)
   const [item, setItem] = useState<Item | null>(null)
   const [jml, setJml] = useState<Jumlah>({ base: null })
@@ -40,7 +42,7 @@ export default function Transaksi({ jenis }: { jenis: Jenis }) {
     setItem(null)
     setLastDoc(null)
     store.getDraft(jenis).then((d) => {
-      setDraft(d ?? emptyDraft())
+      setDraft(d ? (jenis === 'KELUAR' && !d.tujuan ? { ...d, tujuan: 'DIPAKAI' } : d) : emptyDraft(jenis))
       setLoaded(true)
     })
   }, [jenis])
@@ -129,13 +131,14 @@ export default function Transaksi({ jenis }: { jenis: Jenis }) {
     const doc: Doc = {
       id: uid(),
       jenis,
-      noDok: docNumber(info.prefix),
+      noDok: docNumber(jenis === 'KELUAR' ? TUJUAN_INFO[draft.tujuan ?? 'DIPAKAI'].prefix : info.prefix),
       tanggal: draft.tanggal,
       timestamp: nowStamp(),
       petugas: session.nama,
       pihak: draft.pihak.trim(),
       pihakWa: draft.pihakWa?.trim() || undefined,
       refNo: draft.refNo,
+      tujuan: jenis === 'KELUAR' ? (draft.tujuan ?? 'DIPAKAI') : undefined,
       keterangan: draft.keterangan.trim(),
       // catatan otomatis kalau jumlah datang beda dengan pesanan (ikut tercatat di Sheets)
       items: draft.items.map((x) => {
@@ -148,20 +151,20 @@ export default function Transaksi({ jenis }: { jenis: Jenis }) {
     await store.addDoc(doc)
     await store.clearDraft(jenis)
     await refreshQueues()
-    setDraft(emptyDraft())
+    setDraft(emptyDraft(jenis, draft.tujuan))
     setLastDoc(doc)
-    toast(`${info.dok} ${doc.noDok} disimpan. Tekan Kirim saat ada sinyal.`)
+    toast(`${docTitle(doc)} ${doc.noDok} disimpan. Tekan Kirim saat ada sinyal.`)
   }
 
   const total = draft.items.reduce((s, x) => s + x.qty, 0)
+  const tInfo = jenis === 'KELUAR' ? TUJUAN_INFO[draft.tujuan ?? 'DIPAKAI'] : null
+  const judulDok = docTitle({ jenis, tujuan: draft.tujuan })
+  const pakaiWa = jenis === 'ORDER' || (jenis === 'KELUAR' && (draft.tujuan === 'RETUR' || draft.tujuan === 'TRANSFER' || draft.tujuan === 'DIJUAL'))
   if (!loaded) return null
 
   return (
     <div className="space-y-4">
-      <div className={`${ACCENT[jenis]} text-white rounded-3xl px-5 py-4 shadow-sm`}>
-        <h2 className="font-bold text-lg">{info.label}</h2>
-        <p className="text-sm text-white/80">Hasilnya bisa dicetak sebagai {info.dok}.</p>
-      </div>
+      <JudulHalaman judul={info.label} lead={<>Hasilnya bisa dicetak atau disimpan PDF sebagai <b>{judulDok}</b>.</>} />
 
       {lastDoc && (
         <div className="card bg-emerald-50 border-emerald-200 space-y-3">
@@ -174,20 +177,38 @@ export default function Transaksi({ jenis }: { jenis: Jenis }) {
           </div>
           <div className="flex gap-2 [&>button]:flex-1 [&>button]:justify-center">
           {selisihPenerimaan(lastDoc).length > 0 && (
-            <button onClick={() => openWaSelisih(lastDoc, namaUsaha)} className="h-11 px-3 rounded-2xl bg-[#25D366] text-white font-semibold flex items-center gap-1.5 text-sm">
+            <button onClick={() => void openWaSelisih(lastDoc, namaUsaha).then((h) => { const m = pesanHasilWa(h); if (m) toast(m) })} className="h-11 px-3 rounded-lg bg-[#25D366] text-white font-semibold flex items-center gap-1.5 text-sm">
               <IconWa className="w-5 h-5" /> Lapor selisih
             </button>
           )}
-          {lastDoc.jenis === 'ORDER' && (
-            <button onClick={() => openWa(lastDoc, namaUsaha)} className="h-11 px-3 rounded-2xl bg-[#25D366] text-white font-semibold flex items-center gap-1.5">
+          {(lastDoc.jenis === 'ORDER' || (lastDoc.jenis === 'KELUAR' && lastDoc.tujuan !== 'DIPAKAI' && lastDoc.tujuan !== 'RUSAK')) && (
+            <button onClick={() => void openWa(lastDoc, namaUsaha).then((h) => { const m = pesanHasilWa(h); if (m) toast(m) })} className="h-11 px-3 rounded-lg bg-[#25D366] text-white font-semibold flex items-center gap-1.5">
               <IconWa className="w-5 h-5" /> Kirim WA
             </button>
           )}
           <button onClick={() => setPrint({ kind: 'doc', doc: lastDoc })} className="btn-primary h-11 px-3 flex items-center gap-1.5">
-            <IconPrint className="w-5 h-5" /> Cetak
+            <IconPrint className="w-5 h-5" /> Cetak / PDF
           </button>
           </div>
         </div>
+      )}
+
+      {jenis === 'KELUAR' && (
+        <section className="card space-y-2">
+          <h3 className="font-semibold">Barang keluar untuk apa?</h3>
+          <div className="grid grid-cols-2 gap-2">
+            {(Object.keys(TUJUAN_INFO) as Tujuan[]).map((t) => (
+              <button
+                key={t}
+                onClick={() => setDraft((d) => ({ ...d, tujuan: t }))}
+                className={`min-h-12 px-3 py-2 rounded-lg text-sm font-medium text-left border-2 ${draft.tujuan === t ? 'border-rose-600 bg-rose-50 text-rose-700' : 'border-stone-200 bg-card'}`}
+              >
+                {TUJUAN_INFO[t].label}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-stone-500">Dokumen: <b>{judulDok}</b>. Tujuan ini dipakai di dashboard (berapa yang dijual, dipakai, diretur, rusak).</p>
+        </section>
       )}
 
       <section className="card space-y-3">
@@ -197,8 +218,8 @@ export default function Transaksi({ jenis }: { jenis: Jenis }) {
             <input type="date" value={draft.tanggal} onChange={(e) => setDraft({ ...draft, tanggal: e.target.value })} className="field" />
           </div>
           <div>
-            <label className="lbl">{info.pihak}</label>
-            <input value={draft.pihak} onChange={(e) => setPihak(e.target.value)} placeholder={info.pihakHint} className="field" list="supplier-list" />
+            <label className="lbl">{tInfo?.pihak ?? info.pihak}</label>
+            <input value={draft.pihak} onChange={(e) => setPihak(e.target.value)} placeholder={tInfo?.pihakHint ?? info.pihakHint} className="field" list="supplier-list" />
             <datalist id="supplier-list">
               {suppliers.map((s) => (
                 <option key={s.nama} value={s.nama} />
@@ -206,9 +227,9 @@ export default function Transaksi({ jenis }: { jenis: Jenis }) {
             </datalist>
           </div>
         </div>
-        {jenis === 'ORDER' && (
+        {pakaiWa && (
           <div>
-            <label className="lbl">No. WhatsApp supplier (opsional)</label>
+            <label className="lbl">No. WhatsApp {jenis === 'ORDER' || draft.tujuan === 'RETUR' ? 'pemasok' : 'penerima'} (opsional)</label>
             <input
               inputMode="tel"
               value={draft.pihakWa ?? ''}
@@ -225,7 +246,7 @@ export default function Transaksi({ jenis }: { jenis: Jenis }) {
               <option value="">— Pilih permintaan yang barangnya datang —</option>
               {orders.map((o) => (
                 <option key={o.id} value={o.id}>
-                  {o.noDok} • {o.pihak || 'tanpa supplier'} • {o.items.length} barang
+                  {o.noDok} • {o.pihak || 'tanpa pemasok'} • {o.items.length} barang
                 </option>
               ))}
             </select>
@@ -246,7 +267,7 @@ export default function Transaksi({ jenis }: { jenis: Jenis }) {
         <h3 className="font-semibold">Tambah barang</h3>
         <ItemPicker ref={picker} onPick={onPick} />
         {item && (
-          <div key={item.sku + item.nama} className="rounded-2xl bg-stone-50 p-4 space-y-3 animate-[pop_.15s_ease-out]">
+          <div key={item.sku + item.nama} className="rounded-lg bg-stone-50 p-4 space-y-3 animate-[pop_.15s_ease-out]">
             <div className="flex justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-bold leading-tight">{item.nama}</p>
@@ -332,8 +353,8 @@ export default function Transaksi({ jenis }: { jenis: Jenis }) {
               </p>
             )}
             <p className="text-right text-sm text-stone-500 mt-2">Total qty: {fmtQty(total)}</p>
-            <button onClick={saveDoc} className={`mt-3 w-full h-14 rounded-2xl text-white font-semibold ${ACCENT[jenis]}`}>
-              Simpan {info.dok}
+            <button onClick={saveDoc} className={`mt-3 w-full h-14 rounded-lg text-white font-semibold ${ACCENT[jenis]}`}>
+              Simpan {judulDok}
             </button>
           </>
         )}

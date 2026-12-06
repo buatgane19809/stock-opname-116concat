@@ -66,7 +66,7 @@ async fn handler(req: Request) -> Result<Resp, Error> {
     };
     let short: String = if usaha.is_empty() { "Stock Opname".into() } else { usaha.chars().take(12).collect() };
     let color = get(&m, "Warna_Tema");
-    let color = if valid_color(color) { color } else { "#6F4E37" };
+    let color = if valid_color(color) { color } else { "#0A84FF" };
     let logo = get(&m, "Logo");
     let (src, mime) = match decode_logo(logo) {
         // versi = panjang data, supaya HP mengambil ulang saat logo diganti
@@ -76,7 +76,7 @@ async fn handler(req: Request) -> Result<Resp, Error> {
     let manifest = json!({
         "name": name,
         "short_name": short,
-        "description": "Stock opname, terima barang & surat permintaan",
+        "description": "Portal Operasional: persediaan, stock opname, terima barang & surat permintaan",
         "theme_color": color,
         "background_color": "#ffffff",
         "display": "standalone",

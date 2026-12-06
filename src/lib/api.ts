@@ -1,4 +1,5 @@
-import type { Doc, Item, MasterData, Restock, Session, SoEntry, Supplier } from './types'
+import type { JenisInduk, LaporanInduk } from './induk'
+import type { Dashboard, Doc, Item, MasterData, Restock, Session, SoEntry, Supplier } from './types'
 
 export class ApiError extends Error {
   status: number
@@ -39,6 +40,9 @@ export const api = {
     return { items: r.items, petugas: r.petugas, supplier: r.supplier ?? [], pengaturan: r.pengaturan, syncedAt: new Date().toISOString() }
   },
   restock: (key: string) => call<{ items: Restock[]; leadTime: number; hariStok: number }>('/api/restock', { method: 'GET', key }),
+  dashboard: (key: string, hari: number) => call<Dashboard>(`/api/dashboard?hari=${hari}`, { method: 'GET', key }),
+  hapus: (token: string, jenis: 'SO' | 'MASUK' | 'KELUAR' | 'ORDER', ids: string[], alasan: string) =>
+    call<{ deleted: number }>('/api/hapus', { method: 'POST', token, body: JSON.stringify({ jenis, ids, alasan }) }),
   savePengaturan: (token: string, values: Record<string, string>) =>
     call<{ saved: number }>('/api/pengaturan', { method: 'POST', token, body: JSON.stringify({ values }) }),
   login: (key: string, nama: string, pin: string) =>
@@ -49,6 +53,19 @@ export const api = {
       token,
       body: JSON.stringify({ entries }),
     }),
+  induk: <T>(token: string, jenis: JenisInduk) => call<{ data: T[] }>(`/api/induk?jenis=${jenis}`, { method: 'GET', token }),
+  indukBatch: (token: string, jenis: JenisInduk, data: Record<string, unknown>[]) =>
+    call<LaporanInduk>('/api/induk/batch', { method: 'POST', token, body: JSON.stringify({ jenis, data }) }),
+  impor: (token: string, jenis: JenisInduk, data: Record<string, unknown>[], coba: boolean) =>
+    call<LaporanInduk & { cadangan?: string }>('/api/impor/batch', { method: 'POST', token, body: JSON.stringify({ jenis, data, coba }) }),
+  dbSiapkan: (token: string, coba: boolean) =>
+    call<{ berubah: boolean; laporan: { tab: string; status: string; catatan: string }[] }>('/api/db/siapkan', { method: 'POST', token, body: JSON.stringify({ coba }) }),
+  dbKunci: (token: string, pasang: boolean | null) =>
+    call<{ terkunci: boolean }>('/api/db/kunci', { method: 'POST', token, body: JSON.stringify({ pasang }) }),
+  notifStatus: (token: string) => call<{ wa: boolean; telegram: boolean; pagi: boolean }>('/api/notif?f=status', { method: 'GET', token }),
+  kirimWa: (token: string, ke: string, teks: string) => call<object>('/api/notif?f=wa', { method: 'POST', token, body: JSON.stringify({ ke, teks }) }),
+  notifTes: (token: string, saluran: 'wa' | 'telegram') => call<object>('/api/notif?f=tes', { method: 'POST', token, body: JSON.stringify({ saluran }) }),
+  kirimRingkasan: (token: string) => call<{ terkirim: string[]; gagal: string[] }>('/api/notif?f=ringkasan', { method: 'POST', token, body: '{}' }),
   transaksiBatch: (token: string, docs: Doc[]) =>
     call<{ saved: number; skipped: number }>('/api/transaksi/batch', {
       method: 'POST',

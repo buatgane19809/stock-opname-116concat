@@ -22,6 +22,7 @@ serde_json = "1"
 base64 = "0.22"
 # rust_crypto = backend kripto murni Rust (tidak butuh cmake/C compiler, compile lebih ringan)
 jsonwebtoken = { version = "12", default-features = false, features = ["use_pem", "rust_crypto"] }
+sha2 = "0.11"
 
 # Setiap file di api/ = satu Serverless Function (wajib didaftarkan sebagai [[bin]])
 [[bin]]
@@ -49,6 +50,14 @@ name = "pengaturan"
 path = "api/pengaturan.rs"
 
 [[bin]]
+name = "hapus"
+path = "api/hapus.rs"
+
+[[bin]]
+name = "dashboard"
+path = "api/dashboard.rs"
+
+[[bin]]
 name = "brand"
 path = "api/brand.rs"
 
@@ -57,3 +66,15 @@ codegen-units = 1
 lto = "thin"
 opt-level = "s"
 strip = true
+
+[[bin]]
+name = "induk"
+path = "api/induk.rs"
+
+[[bin]]
+name = "db"
+path = "api/db.rs"
+
+[[bin]]
+name = "notif"
+path = "api/notif.rs"

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useApp, type PrintTarget } from '../lib/app'
 import { brand } from '../lib/brand'
-import { JENIS_INFO } from '../lib/types'
+import { JENIS_INFO, TUJUAN_INFO, docTitle } from '../lib/types'
 import { fmtQty, tanggalPanjang } from '../lib/util'
 import { IconPrint, IconX } from '../components/Icons'
 
@@ -31,16 +31,18 @@ export default function PrintView({ target }: { target: PrintTarget }) {
   if (target.kind === 'doc') {
     const d = target.doc
     const info = JENIS_INFO[d.jenis]
-    judul = info.dok.toUpperCase()
+    const tInfo = d.jenis === 'KELUAR' ? TUJUAN_INFO[d.tujuan ?? 'TRANSFER'] : null
+    judul = docTitle(d).toUpperCase()
     nomor = d.noDok
     tanggal = d.tanggal
     meta = [
-      [info.pihak, d.pihak || '-'],
+      ...(tInfo ? ([['Tujuan', tInfo.label]] as [string, string][]) : []),
+      [tInfo?.pihak ?? info.pihak, d.pihak || '-'],
       ['Petugas', d.petugas],
     ]
     ket = d.keterangan
     if (d.refNo) meta.push(['Ref. permintaan', d.refNo])
-    ttd = d.jenis === 'KELUAR' ? ['Pengirim', 'Pengemudi / Kurir', 'Penerima'] : d.jenis === 'ORDER' ? ['Pemohon', 'Disetujui', 'Gudang'] : ['Pengirim', 'Diterima oleh', 'Mengetahui']
+    ttd = tInfo ? tInfo.ttd : d.jenis === 'ORDER' ? ['Pemohon', 'Disetujui', 'Gudang'] : ['Pengirim', 'Diterima oleh', 'Mengetahui']
   } else {
     judul = 'BERITA ACARA STOCK OPNAME'
     tanggal = target.tanggal
@@ -63,7 +65,7 @@ export default function PrintView({ target }: { target: PrintTarget }) {
         </button>
       </div>
 
-      <div className="sheet mx-auto bg-white text-black shadow-lg print:shadow-none my-4 print:my-0" style={{ zoom }}>
+      <div className="a4 mx-auto bg-white text-black shadow-lg print:shadow-none my-4 print:my-0" style={{ zoom }}>
         <header className="flex items-center gap-4 border-b-[3px] border-double border-black pb-3">
           <img src={brand.logo} alt="" className="w-16 h-16 object-contain" />
           <div className="flex-1">

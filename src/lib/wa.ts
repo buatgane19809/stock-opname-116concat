@@ -1,6 +1,7 @@
 // Kirim dokumen lewat WhatsApp memakai link wa.me (tanpa API, gratis).
-import { JENIS_INFO, type Doc } from './types'
+import { JENIS_INFO, TUJUAN_INFO, docTitle, type Doc } from './types'
 import { fmtQty, qtyLabel, tanggalPanjang } from './util'
+import { kirimWaPintar } from './notif'
 
 /** 0812-3456-789 / +62 812... -> 628123456789 */
 export function normalizeWa(raw: string | undefined): string {
@@ -12,15 +13,18 @@ export function normalizeWa(raw: string | undefined): string {
 
 export function docToWaText(doc: Doc, namaUsaha: string): string {
   const info = JENIS_INFO[doc.jenis]
+  const tInfo = doc.jenis === 'KELUAR' ? TUJUAN_INFO[doc.tujuan ?? 'TRANSFER'] : null
   const lines = [
-    `*${info.dok.toUpperCase()}*`,
+    `*${docTitle(doc).toUpperCase()}*`,
     namaUsaha,
     `No: ${doc.noDok}`,
     `Tanggal: ${tanggalPanjang(doc.tanggal)}`,
   ]
-  if (doc.pihak) lines.push(`${doc.jenis === 'ORDER' ? 'Kepada' : info.pihak}: ${doc.pihak}`)
+  if (doc.pihak) lines.push(`${doc.jenis === 'ORDER' ? 'Kepada' : tInfo?.pihak ?? info.pihak}: ${doc.pihak}`)
   lines.push('')
   if (doc.jenis === 'ORDER') lines.push('Mohon dikirimkan barang berikut:')
+  if (doc.tujuan === 'RETUR') lines.push('Kami kembalikan (retur) barang berikut:')
+  if (doc.tujuan === 'TRANSFER') lines.push('Barang berikut sedang dikirim:')
   doc.items.forEach((x, i) => {
     lines.push(`${i + 1}. ${x.nama} — *${qtyLabel(x.qty, x.satuan, x.unit)}*${x.catatan ? ` (${x.catatan})` : ''}`)
   })
@@ -29,11 +33,9 @@ export function docToWaText(doc: Doc, namaUsaha: string): string {
   return lines.join('\n')
 }
 
+/** Kirim dokumen ke WA. Kalau WA otomatis (OpenWA) sudah diatur, langsung terkirim tanpa membuka WhatsApp. */
 export function openWa(doc: Doc, namaUsaha: string) {
-  const num = normalizeWa(doc.pihakWa)
-  const text = encodeURIComponent(docToWaText(doc, namaUsaha))
-  const url = num ? `https://wa.me/${num}?text=${text}` : `https://wa.me/?text=${text}`
-  window.open(url, '_blank', 'noopener')
+  return kirimWaPintar(normalizeWa(doc.pihakWa), docToWaText(doc, namaUsaha))
 }
 
 /** Barang yang jumlah datangnya tidak sama dengan pesanan. */
@@ -70,7 +72,5 @@ export function laporanSelisihText(doc: Doc, namaUsaha: string): string {
 }
 
 export function openWaSelisih(doc: Doc, namaUsaha: string) {
-  const num = normalizeWa(doc.pihakWa)
-  const text = encodeURIComponent(laporanSelisihText(doc, namaUsaha))
-  window.open(num ? `https://wa.me/${num}?text=${text}` : `https://wa.me/?text=${text}`, '_blank', 'noopener')
+  return kirimWaPintar(normalizeWa(doc.pihakWa), laporanSelisihText(doc, namaUsaha))
 }

@@ -56,12 +56,12 @@ export default function ScannerModal({ onResult, onClose }: { onResult: (code: s
     <div className="fixed inset-0 z-50 bg-black/90 flex flex-col">
       <div className="flex items-center justify-between p-4 text-white">
         <span className="font-semibold">Arahkan kamera ke barcode</span>
-        <button onClick={onClose} className="p-2 rounded-full bg-white/10 active:bg-white/20" aria-label="Tutup">
+        <button onClick={onClose} className="p-2 rounded-full bg-card/10 active:bg-card/20" aria-label="Tutup">
           <IconX />
         </button>
       </div>
       <div className="flex-1 flex items-center justify-center px-3">
-        <div id="scanner-region" className="w-full max-w-md overflow-hidden rounded-2xl" />
+        <div id="scanner-region" className="w-full max-w-md overflow-hidden rounded-lg" />
       </div>
       {error && <p className="m-4 p-3 rounded-xl bg-rose-600 text-white text-sm">{error}</p>}
       <p className="text-center text-white/60 text-sm pb-8 px-6">

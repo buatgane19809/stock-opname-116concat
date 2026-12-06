@@ -6,6 +6,9 @@
 //! - Kunci akses aplikasi (APP_ACCESS_KEY) dan token login petugas (JWT HS256).
 //! - Helper HTTP (baca body JSON, kirim respons JSON).
 
+pub mod dashboard;
+pub mod induk;
+pub mod notif;
 pub mod restock;
 
 use http_body_util::BodyExt;
@@ -332,19 +335,69 @@ impl Sheets {
         Ok(out)
     }
 
+    /// Daftar tab: (sheetId, judul).
+    pub async fn sheet_list(&self) -> AppResult<Vec<(i64, String)>> {
+        let url = format!("{SHEETS_BASE}/{}?fields=sheets.properties(sheetId,title)", self.cfg.spreadsheet_id);
+        let res = http().get(url).bearer_auth(&self.token).send().await?;
+        let v = Self::check(res).await?;
+        Ok(v.get("sheets")
+            .and_then(|x| x.as_array())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|s| {
+                        let p = s.get("properties")?;
+                        Some((p.get("sheetId")?.as_i64()?, p.get("title")?.as_str()?.to_string()))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default())
+    }
+
+    /// spreadsheets.batchUpdate (hapus baris, tambah tab, dll.)
+    pub async fn batch_update(&self, requests: Vec<Value>) -> AppResult<Value> {
+        let url = format!("{SHEETS_BASE}/{}:batchUpdate", self.cfg.spreadsheet_id);
+        let res = http().post(url).bearer_auth(&self.token).json(&json!({ "requests": requests })).send().await?;
+        Self::check(res).await
+    }
+
     /// Tulis beberapa range sekaligus (values:batchUpdate, RAW = disimpan apa adanya).
     pub async fn update_values(&self, data: Vec<(String, Vec<Vec<Value>>)>) -> AppResult<()> {
+        self.update_values_mode(data, "RAW").await
+    }
+
+    /// Sama seperti update_values, tapi bisa USER_ENTERED (dibutuhkan untuk menulis rumus).
+    pub async fn update_values_mode(&self, data: Vec<(String, Vec<Vec<Value>>)>, mode: &str) -> AppResult<()> {
         if data.is_empty() {
             return Ok(());
         }
         let url = format!("{SHEETS_BASE}/{}/values:batchUpdate", self.cfg.spreadsheet_id);
         let body = json!({
-            "valueInputOption": "RAW",
+            "valueInputOption": mode,
             "data": data.into_iter().map(|(range, values)| json!({ "range": range, "majorDimension": "ROWS", "values": values })).collect::<Vec<_>>(),
         });
         let res = http().post(url).bearer_auth(&self.token).json(&body).send().await?;
         Self::check(res).await?;
         Ok(())
+    }
+
+    /// Baca metadata spreadsheet (mis. fields=sheets(properties,protectedRanges)).
+    pub async fn meta(&self, fields: &str) -> AppResult<Value> {
+        let url = format!("{SHEETS_BASE}/{}?fields={}", self.cfg.spreadsheet_id, enc(fields));
+        let res = http().get(url).bearer_auth(&self.token).send().await?;
+        Self::check(res).await
+    }
+
+    /// Tambah baris (RAW) mulai dari `range` (mis. "Master_Barang!A1:C1") dan kembalikan
+    /// range yang ditulis Google (mis. "Master_Barang!A15:C17") supaya kolom lain bisa diisi menyusul.
+    pub async fn append_raw(&self, range: &str, rows: Vec<Vec<Value>>) -> AppResult<String> {
+        let url = format!(
+            "{SHEETS_BASE}/{}/values/{}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+            self.cfg.spreadsheet_id,
+            enc(range)
+        );
+        let res = http().post(url).bearer_auth(&self.token).json(&json!({ "majorDimension": "ROWS", "values": rows })).send().await?;
+        let v = Self::check(res).await?;
+        Ok(v.pointer("/updates/updatedRange").and_then(|x| x.as_str()).unwrap_or_default().to_string())
     }
 
     /// Tambah banyak baris sekaligus ke sebuah tab (spreadsheets.values.append) = 1 write request.

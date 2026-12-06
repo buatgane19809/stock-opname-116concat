@@ -26,6 +26,13 @@ const ItemPicker = forwardRef<PickerHandle, Props>(function ItemPicker({ onPick 
   const { master } = useApp()
   const [q, setQ] = useState('')
   const [cam, setCam] = useState(false)
+  // Tombol "Pindai" di portal / tab bar: buka kamera langsung saat halaman terbuka.
+  useEffect(() => {
+    if (sessionStorage.getItem('bukaPindai')) {
+      sessionStorage.removeItem('bukaPindai')
+      setCam(true)
+    }
+  }, [])
   const [manual, setManual] = useState<{ sku: string; nama: string; satuan: string } | null>(null)
   const [open, setOpen] = useState(false)
   const [kat, setKat] = useState('')
@@ -147,13 +154,13 @@ const ItemPicker = forwardRef<PickerHandle, Props>(function ItemPicker({ onPick 
             onKeyDown={(e) => e.key === 'Enter' && submitQuery()}
             enterKeyHint="search"
             placeholder="Scan / ketik SKU atau nama barang"
-            className="w-full h-14 pl-10 pr-3 rounded-2xl border-2 border-stone-200 focus:border-brand outline-none text-base bg-white"
+            className="w-full h-14 pl-10 pr-3 rounded-lg border-2 border-stone-200 focus:border-brand outline-none text-base bg-card"
           />
         </div>
         <button
           type="button"
           onClick={() => setCam(true)}
-          className="h-14 w-14 shrink-0 rounded-2xl bg-brand text-white grid place-items-center active:opacity-80 shadow-sm"
+          className="h-14 w-14 shrink-0 rounded-lg bg-brand text-white grid place-items-center active:opacity-80 shadow-sm"
           aria-label="Scan pakai kamera"
         >
           <IconScan className="w-7 h-7" />
@@ -161,7 +168,7 @@ const ItemPicker = forwardRef<PickerHandle, Props>(function ItemPicker({ onPick 
       </div>
 
       {open && !q && !manual && items.length > 0 && (
-        <div className="mt-2 rounded-2xl border border-stone-200 bg-white overflow-hidden shadow-sm">
+        <div className="mt-2 rounded-lg border border-stone-200 bg-card overflow-hidden shadow-sm">
           {kategoriList.length > 1 && (
             <div className="flex gap-2 overflow-x-auto px-3 py-2 border-b border-stone-100 no-scrollbar">
               {['', ...kategoriList].map((k) => (
@@ -170,7 +177,7 @@ const ItemPicker = forwardRef<PickerHandle, Props>(function ItemPicker({ onPick 
                   type="button"
                   onClick={() => setKat(k)}
                   className={`shrink-0 px-3 h-8 rounded-full text-sm border ${
-                    kat === k ? 'bg-brand text-white border-brand' : 'bg-white text-stone-600 border-stone-200'
+                    kat === k ? 'bg-brand text-white border-brand' : 'bg-card text-stone-600 border-stone-200'
                   }`}
                 >
                   {k || 'Semua'}
@@ -193,7 +200,7 @@ const ItemPicker = forwardRef<PickerHandle, Props>(function ItemPicker({ onPick 
       )}
 
       {q && !manual && (
-        <div className="mt-2 rounded-2xl border border-stone-200 bg-white overflow-hidden divide-y divide-stone-100 shadow-sm">
+        <div className="mt-2 rounded-lg border border-stone-200 bg-card overflow-hidden divide-y divide-stone-100 shadow-sm">
           {results.map((it) => (
             <Row key={(it.sku || '') + it.nama} it={it} onPick={pick} />
           ))}
@@ -204,32 +211,32 @@ const ItemPicker = forwardRef<PickerHandle, Props>(function ItemPicker({ onPick 
       )}
 
       {manual && (
-        <div className="mt-2 rounded-2xl border-2 border-dashed border-amber-300 bg-amber-50 p-4 space-y-3">
+        <div className="mt-2 rounded-lg border-2 border-dashed border-amber-300 bg-amber-50 p-4 space-y-3">
           <p className="text-sm text-amber-800 font-medium">Barang belum ada di daftar. Isi data singkat:</p>
           <input
             autoFocus={!manual.nama}
             value={manual.nama}
             onChange={(e) => setManual({ ...manual, nama: e.target.value })}
             placeholder="Nama barang (wajib)"
-            className="w-full h-12 px-3 rounded-xl border border-amber-200 bg-white outline-none focus:border-brand"
+            className="w-full h-12 px-3 rounded-xl border border-amber-200 bg-card outline-none focus:border-brand"
           />
           <div className="flex gap-2">
             <input
               value={manual.sku}
               onChange={(e) => setManual({ ...manual, sku: e.target.value })}
               placeholder="SKU (boleh kosong)"
-              className="flex-1 min-w-0 h-12 px-3 rounded-xl border border-amber-200 bg-white outline-none focus:border-brand"
+              className="flex-1 min-w-0 h-12 px-3 rounded-xl border border-amber-200 bg-card outline-none focus:border-brand"
             />
             <input
               autoFocus={!!manual.nama}
               value={manual.satuan}
               onChange={(e) => setManual({ ...manual, satuan: e.target.value })}
               placeholder="Satuan"
-              className="w-28 h-12 px-3 rounded-xl border border-amber-200 bg-white outline-none focus:border-brand"
+              className="w-28 h-12 px-3 rounded-xl border border-amber-200 bg-card outline-none focus:border-brand"
             />
           </div>
           <div className="flex gap-2">
-            <button onClick={() => setManual(null)} className="flex-1 h-12 rounded-xl bg-white border border-stone-200 font-medium">
+            <button onClick={() => setManual(null)} className="flex-1 h-12 rounded-xl bg-card border border-stone-200 font-medium">
               Batal
             </button>
             <button
@@ -244,7 +251,7 @@ const ItemPicker = forwardRef<PickerHandle, Props>(function ItemPicker({ onPick 
       )}
 
       {!items.length && (
-        <p className="mt-2 text-xs text-amber-700">Daftar barang belum diunduh. Buka menu Akun &gt; Sync Master Data saat ada internet.</p>
+        <p className="mt-2 text-xs text-amber-700">Daftar barang belum diunduh. Saat ada internet, buka Ringkasan lalu ketuk “Perbarui Daftar Barang”.</p>
       )}
 
       {cam && (

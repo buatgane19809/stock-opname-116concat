@@ -80,7 +80,7 @@ const JumlahInput = forwardRef<HTMLInputElement, Props>(function JumlahInput({ i
               key={x.satuan}
               type="button"
               onClick={() => setUnitIdx(i)}
-              className={`px-3 h-9 rounded-full text-sm border ${i === unitIdx ? 'bg-brand text-white border-brand' : 'bg-white border-stone-200 text-stone-600'}`}
+              className={`px-3 h-9 rounded-full text-sm border ${i === unitIdx ? 'bg-brand text-white border-brand' : 'bg-card border-stone-200 text-stone-600'}`}
             >
               {x.satuan}
               {x.isi !== 1 && <span className="opacity-70"> ({fmtQty(x.isi)} {base})</span>}
@@ -106,7 +106,7 @@ const JumlahInput = forwardRef<HTMLInputElement, Props>(function JumlahInput({ i
       <QtyInput ref={ref} value={per[0]} onChange={(v) => set(0, v)} onEnter={onEnter} satuan={units[0].satuan} />
       <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${units.length - 1}, minmax(0,1fr))` }}>
         {units.slice(1).map((u, k) => (
-          <label key={u.satuan} className="flex items-center gap-2 rounded-2xl border-2 border-stone-200 px-3 h-12 focus-within:border-brand bg-white">
+          <label key={u.satuan} className="flex items-center gap-2 rounded-lg border-2 border-stone-200 px-3 h-12 focus-within:border-brand bg-card">
             <span className="text-stone-400 text-sm">+</span>
             <input
               inputMode="decimal"

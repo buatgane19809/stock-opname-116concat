@@ -37,12 +37,15 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-dvh bg-gradient-to-b from-brand to-brand-dark flex flex-col items-center px-5 pt-[max(3rem,env(safe-area-inset-top))] pb-8 text-white">
-      <img src={brand.logo} alt="" className="w-24 h-24 rounded-3xl bg-white p-1.5 object-contain shadow-xl" />
-      <h1 className="mt-4 text-2xl font-bold text-center">{brand.name}</h1>
-      <p className="text-white/70 text-sm text-center">{brand.tagline}</p>
+    <div className="min-h-dvh relative overflow-hidden flex flex-col items-center px-5 pt-[max(3rem,env(safe-area-inset-top))] pb-8" style={{ background: 'var(--bg)', color: 'var(--ink)' }}>
+      <div className="blob b1" />
+      <div className="blob b2" />
+      <div className="blob b3" />
+      <img src={brand.logo} alt="" className="relative w-20 h-20 rounded-xl bg-card p-1.5 object-contain" style={{ boxShadow: 'var(--shadow)' }} />
+      <h1 className="h1 relative mt-4 text-center">{brand.name}</h1>
+      <p className="relative text-sm text-center" style={{ color: 'var(--ink2)' }}>{brand.tagline}</p>
 
-      <div className="mt-8 w-full max-w-sm bg-white text-stone-800 rounded-3xl p-5 shadow-2xl">
+      <div className="relative mt-8 w-full max-w-sm card glass p-5">
         {!accessKey ? (
           <>
             <h2 className="font-semibold text-lg">Kode akses</h2>
@@ -54,9 +57,9 @@ export default function Login() {
               type="password"
               autoComplete="off"
               placeholder="Ketik kode akses"
-              className="w-full h-14 px-4 rounded-2xl border-2 border-stone-200 focus:border-brand outline-none text-lg"
+              className="w-full h-14 px-4 rounded-lg border-2 border-stone-200 focus:border-brand outline-none text-lg"
             />
-            <button onClick={submitKey} disabled={busy || !key.trim()} className="mt-4 w-full h-14 rounded-2xl bg-brand text-white font-semibold disabled:opacity-50">
+            <button onClick={submitKey} disabled={busy || !key.trim()} className="mt-4 w-full h-14 rounded-lg bg-brand text-white font-semibold disabled:opacity-50">
               {busy ? 'Memeriksa…' : 'Lanjut'}
             </button>
           </>
@@ -66,7 +69,7 @@ export default function Login() {
             <p className="text-sm text-stone-500 mb-4">Pilih nama kamu.</p>
             <div className="grid grid-cols-2 gap-2 max-h-[45vh] overflow-y-auto">
               {(master?.petugas ?? []).map((p) => (
-                <button key={p} onClick={() => setNama(p)} className="h-14 rounded-2xl bg-stone-100 active:bg-brand-soft font-semibold truncate px-2">
+                <button key={p} onClick={() => setNama(p)} className="h-14 rounded-lg bg-stone-100 active:bg-brand-soft font-semibold truncate px-2">
                   {p}
                 </button>
               ))}
@@ -95,7 +98,7 @@ export default function Login() {
                   key={d}
                   disabled={busy}
                   onClick={() => (d === 'ok' ? submitLogin() : pad(d))}
-                  className={`h-16 rounded-2xl text-2xl font-semibold active:scale-95 transition ${
+                  className={`h-16 rounded-lg text-2xl font-semibold active:scale-95 transition ${
                     d === 'ok' ? 'bg-brand text-white text-base' : d === 'del' ? 'bg-stone-100 text-base' : 'bg-stone-100'
                   }`}
                 >

@@ -1,3 +1,4 @@
+import JudulHalaman from '../components/JudulHalaman'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../lib/app'
 import { store } from '../lib/store'
@@ -117,9 +118,10 @@ export default function Opname() {
 
   return (
     <div className="space-y-4">
+      <JudulHalaman judul="Stock Opname" lead="Pindai atau pilih barang, lalu tulis jumlah yang benar-benar ada di rak." />
       <section className="card space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="font-semibold text-lg">Stock Opname</h2>
+          <h2 className="font-semibold text-lg">Mulai hitung</h2>
           <label className="flex items-center gap-2 text-xs text-stone-500">
             <input
               type="checkbox"
@@ -181,7 +183,7 @@ export default function Opname() {
           <div className="h-2 rounded-full bg-stone-100 overflow-hidden">
             <div className="h-full bg-emerald-500 transition-all" style={{ width: `${(doneCount / items.length) * 100}%` }} />
           </div>
-          <div className="grid grid-cols-3 gap-1 p-1 bg-stone-100 rounded-2xl text-sm">
+          <div className="grid grid-cols-3 gap-1 p-1 bg-stone-100 rounded-lg text-sm">
             {(
               [
                 ['BELUM', `Belum (${items.length - doneCount})`],
@@ -189,18 +191,18 @@ export default function Opname() {
                 ['SEMUA', 'Semua'],
               ] as [Filter, string][]
             ).map(([f, l]) => (
-              <button key={f} onClick={() => setFilter(f)} className={`h-9 rounded-xl ${filter === f ? 'bg-white shadow-sm font-semibold' : 'text-stone-500'}`}>
+              <button key={f} onClick={() => setFilter(f)} className={`h-9 rounded-xl ${filter === f ? 'bg-card shadow-sm font-semibold' : 'text-stone-500'}`}>
                 {l}
               </button>
             ))}
           </div>
           {kategoriList.length > 1 && (
-            <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
+            <div className="hscroll flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
               {['', ...kategoriList].map((k) => (
                 <button
                   key={k || '__all'}
                   onClick={() => setKat(k)}
-                  className={`shrink-0 px-3 h-8 rounded-full text-sm border ${kat === k ? 'bg-brand text-white border-brand' : 'bg-white text-stone-600 border-stone-200'}`}
+                  className={`fchip shrink-0 ${kat === k ? 'on' : ''}`}
                 >
                   {k || 'Semua kategori'}
                 </button>

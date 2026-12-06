@@ -1,6 +1,6 @@
 // Penyimpanan lokal di HP (IndexedDB) memakai idb-keyval.
 import { get, set, del, update } from 'idb-keyval'
-import type { Doc, Draft, Jenis, MasterData, RestockData, Session, SoEntry } from './types'
+import type { Dashboard, Doc, Draft, Jenis, MasterData, RestockData, Session, SoEntry } from './types'
 
 const K = {
   accessKey: 'accessKey',
@@ -14,6 +14,7 @@ const K = {
   draft: (j: Jenis) => `draft_${j}`,
   autoCam: 'autoCamera',
   restock: 'restock',
+  dash: (h: number) => `dashboard_${h}`,
 }
 
 const MAX_SO_HISTORY = 3000
@@ -32,6 +33,13 @@ export const store = {
 
   getRestock: () => get<RestockData>(K.restock),
   setRestock: (r: RestockData) => set(K.restock, r),
+
+  getDashboard: (h: number) => get<Dashboard>(K.dash(h)),
+  setDashboard: (h: number, d: Dashboard) => set(K.dash(h), d),
+
+  /** Setelah data dihapus dari Sheet: buang juga dari riwayat di HP. */
+  forgetDocs: (ids: string[]) => update<Doc[]>(K.docHistory, (h) => (h ?? []).filter((x) => !ids.includes(x.id))),
+  forgetSo: (ids: string[]) => update<SoEntry[]>(K.soHistory, (h) => (h ?? []).filter((x) => !ids.includes(x.id))),
 
   getLokasi: async () => (await get<string>(K.lokasi)) ?? '',
   setLokasi: (v: string) => set(K.lokasi, v),

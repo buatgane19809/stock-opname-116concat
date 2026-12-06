@@ -33,3 +33,4 @@ export function IconWa({ className = 'w-6 h-6' }: P) {
 }
 export const IconMenu = base('M4 6h16M4 12h16M4 18h16')
 export const IconBrush = base('M9.5 14.5L4 20M14 4l6 6-8.5 8.5a3 3 0 0 1-4.2 0l-1.8-1.8a3 3 0 0 1 0-4.2z')
+export const IconChart = base('M4 20h16M7 16v-5M12 16V6M17 16v-8')

@@ -21,6 +21,22 @@
       "destination": "/api/transaksi"
     },
     {
+      "source": "/api/induk/batch",
+      "destination": "/api/induk"
+    },
+    {
+      "source": "/api/db/siapkan",
+      "destination": "/api/db?f=siapkan"
+    },
+    {
+      "source": "/api/db/kunci",
+      "destination": "/api/db?f=kunci"
+    },
+    {
+      "source": "/api/impor/batch",
+      "destination": "/api/db?f=impor"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
@@ -34,6 +50,12 @@
           "value": "no-cache"
         }
       ]
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/notif?f=pagi",
+      "schedule": "0 0 * * *"
     }
   ]
 }

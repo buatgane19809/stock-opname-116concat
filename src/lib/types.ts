@@ -102,6 +102,7 @@ export interface Doc {
   pihak: string
   pihakWa?: string
   refNo?: string // No. Surat Permintaan yang jadi acuan penerimaan
+  tujuan?: Tujuan // khusus Barang Keluar
   keterangan: string
   items: DocItem[]
   terkirim?: boolean
@@ -112,6 +113,7 @@ export interface Draft {
   pihak: string
   pihakWa?: string
   refNo?: string
+  tujuan?: Tujuan
   keterangan: string
   items: DocItem[]
 }
@@ -125,7 +127,7 @@ export const JENIS_INFO: Record<
     dok: 'Bukti Penerimaan Barang',
     prefix: 'BM',
     pihak: 'Diterima dari',
-    pihakHint: 'Contoh: nama supplier / gudang',
+    pihakHint: 'Contoh: nama pemasok / gudang',
     warna: 'emerald',
   },
   KELUAR: {
@@ -140,8 +142,95 @@ export const JENIS_INFO: Record<
     label: 'Permintaan Barang',
     dok: 'Surat Permintaan Barang',
     prefix: 'SP',
-    pihak: 'Supplier / tujuan',
-    pihakHint: 'Pilih atau ketik nama supplier',
+    pihak: 'Pemasok / tujuan',
+    pihakHint: 'Pilih atau ketik nama pemasok',
     warna: 'amber',
   },
+}
+
+export type Tujuan = 'DIJUAL' | 'DIPAKAI' | 'RETUR' | 'RUSAK' | 'TRANSFER' | 'LAINNYA'
+
+/** Tujuan barang keluar: menentukan judul dokumen, label pihak, dan kolom tanda tangan. */
+export const TUJUAN_INFO: Record<Tujuan, { label: string; singkat: string; dok: string; prefix: string; pihak: string; pihakHint: string; ttd: string[] }> = {
+  DIJUAL: { label: 'Dijual ke pembeli', singkat: 'Dijual', dok: 'Nota Penjualan Barang', prefix: 'NJ', pihak: 'Pembeli', pihakHint: 'Nama pembeli / toko', ttd: ['Penjual', 'Pembeli'] },
+  DIPAKAI: { label: 'Dipakai outlet / bar', singkat: 'Dipakai', dok: 'Bukti Pemakaian Barang', prefix: 'BP', pihak: 'Dipakai di', pihakHint: 'Contoh: Bar / Dapur', ttd: ['Diserahkan', 'Diterima (bar/dapur)', 'Mengetahui'] },
+  RETUR: { label: 'Retur ke pemasok', singkat: 'Retur', dok: 'Surat Retur Barang', prefix: 'RT', pihak: 'Pemasok', pihakHint: 'Pilih atau ketik nama pemasok', ttd: ['Pengirim', 'Pemasok', 'Mengetahui'] },
+  RUSAK: { label: 'Rusak / expired / dibuang', singkat: 'Rusak', dok: 'Berita Acara Barang Rusak', prefix: 'BR', pihak: 'Penyebab / lokasi', pihakHint: 'Contoh: expired, tumpah, jatuh', ttd: ['Petugas', 'Saksi', 'Mengetahui'] },
+  TRANSFER: { label: 'Transfer ke outlet lain', singkat: 'Transfer', dok: 'Surat Jalan', prefix: 'SJ', pihak: 'Dikirim ke', pihakHint: 'Contoh: Outlet Condongcatur', ttd: ['Pengirim', 'Pengemudi / Kurir', 'Penerima'] },
+  LAINNYA: { label: 'Lainnya', singkat: 'Lainnya', dok: 'Bukti Barang Keluar', prefix: 'BK', pihak: 'Tujuan', pihakHint: 'Tulis tujuannya', ttd: ['Pengirim', 'Penerima', 'Mengetahui'] },
+}
+
+/** Judul dokumen sesuai jenis & tujuan. */
+export function docTitle(d: Pick<Doc, 'jenis' | 'tujuan'>): string {
+  if (d.jenis === 'KELUAR') return TUJUAN_INFO[d.tujuan ?? 'TRANSFER'].dok
+  return JENIS_INFO[d.jenis].dok
+}
+
+// ---------------- Dashboard ----------------
+export type Level = 'kritis' | 'perhatian' | 'info' | 'bagus'
+export interface DashItem {
+  sku: string
+  nama: string
+  satuan: string
+  kategori: string
+  stokSistem: number | null
+  fisik: number | null
+  tglSO: string | null
+  selisih: number | null
+  statusSO: 'BELUM' | 'KURANG' | 'LEBIH' | 'SESUAI'
+  stokKini: number | null
+  restock: Restock['status']
+  pakaiPerHari: number | null
+  habisDalam: number | null
+  tanggalPesan: string | null
+  saranQty: number
+  harga: number | null
+  nilaiSelisih: number | null
+  masuk: number
+  keluar: number
+  terakhirGerak: string | null
+}
+export interface RiwayatDoc {
+  id: string
+  jenis: Jenis
+  noDok: string
+  tanggal: string
+  petugas: string
+  pihak: string
+  tujuan: Tujuan | null
+  items: { nama: string; qty: number; satuan: string }[]
+}
+export interface RiwayatSo {
+  tanggal: string
+  entri: { id: string; nama: string; qty: number; satuan: string; lokasi: string; petugas: string }[]
+}
+export interface Dashboard {
+  periode: { hari: number; dari: string; sampai: string }
+  punyaHarga: boolean
+  kpi: {
+    barangAktif: number
+    perluRestock: number
+    segera: number
+    selisihKurang: number
+    selisihLebih: number
+    nilaiKurang: number | null
+    nilaiStok: number | null
+    akurasi: number | null
+    akurasiSebelum: number | null
+    masukQty: number
+    masukTrx: number
+    keluarQty: number
+    keluarTrx: number
+    opnameTerakhir: string | null
+  }
+  keluarPerTujuan: { tujuan: Tujuan; label: string; qty: number; trx: number; nilai: number | null }[]
+  harian: { tanggal: string; masuk: number; keluar: number; so: number; masukTrx: number; keluarTrx: number }[]
+  sesiSO: { tanggal: string; dihitung: number; sesuai: number; entri: number; akurasi: number | null }[]
+  items: DashItem[]
+  pic: { nama: string; trxMasuk: number; qtyMasuk: number; trxKeluar: number; qtyKeluar: number; entriSO: number; totalQty: number }[]
+  supplier: { nama: string; kiriman: number; barisDicek: number; sesuai: number; persen: number | null; rataKirimHari: number | null }[]
+  jadwal: { tanggal: string; barang: string[] }[]
+  insight: { level: Level; judul: string; isi: string }[]
+  riwayat: { docs: RiwayatDoc[]; so: RiwayatSo[] }
+  fetchedAt?: string
 }
