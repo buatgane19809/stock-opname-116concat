@@ -1,0 +1,88 @@
+@import 'tailwindcss';
+
+:root {
+  --brand: #6f4e37;
+}
+
+@theme inline {
+  --color-brand: var(--brand);
+  --color-brand-dark: color-mix(in oklab, var(--brand) 70%, black);
+  --color-brand-soft: color-mix(in oklab, var(--brand) 14%, white);
+}
+
+html,
+body {
+  -webkit-tap-highlight-color: transparent;
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  overscroll-behavior-y: none;
+}
+
+@layer components {
+  .card {
+    @apply bg-white rounded-3xl p-4 shadow-sm border border-stone-200/70;
+  }
+  .lbl {
+    @apply block text-sm font-medium text-stone-600 mb-1;
+  }
+  .field {
+    @apply w-full h-12 px-3 rounded-xl border-2 border-stone-200 bg-white outline-none focus:border-brand text-base;
+  }
+  .btn-primary {
+    @apply h-14 rounded-2xl bg-brand text-white font-semibold active:opacity-85 disabled:opacity-50;
+  }
+  .btn-ghost {
+    @apply h-14 rounded-2xl bg-stone-100 text-stone-700 font-medium active:bg-stone-200;
+  }
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.97);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* html5-qrcode: video memenuhi kotak */
+#scanner-region video {
+  width: 100% !important;
+  object-fit: cover;
+}
+
+/* ===== Dokumen cetak (A4) ===== */
+.sheet {
+  width: 210mm;
+  min-height: 297mm;
+  padding: 16mm 16mm;
+}
+.doc-table th,
+.doc-table td {
+  border: 1px solid #000;
+  padding: 4px 6px;
+  vertical-align: top;
+}
+.doc-table th {
+  background: #f1f1f1;
+  font-weight: 600;
+}
+@page {
+  size: A4;
+  margin: 0;
+}
+@media print {
+  .sheet {
+    width: auto;
+    min-height: auto;
+    zoom: 1 !important;
+  }
+  .doc-table th {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
