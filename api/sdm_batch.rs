@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use std::collections::HashSet;
 use std::env;
 use std::time::{SystemTime, UNIX_EPOCH};
-use vercel_runtime::{run, Body, Error, Request, Response, StatusCode};
+use vercel_runtime::{run, service_fn, Error, Request, Response, ResponseBody, StatusCode};
 
 #[derive(Deserialize)]
 struct BatchPayload {
@@ -17,20 +17,20 @@ struct BatchPayload {
 struct BarisSdm {
     id: String,
     #[serde(default = "default_tipe")]
-    tipe: String, // "absensi" atau "jadwal"
+    tipe: String,
     petugas: String,
     #[serde(default)]
-    jenis: String,   // "Masuk" / "Pulang"
+    jenis: String,
     #[serde(default)]
     waktu: String,
     #[serde(default)]
     tanggal: String,
     #[serde(default)]
-    minggu: String,  // untuk SDM_Jadwal
+    minggu: String,
     #[serde(default)]
-    hari: String,    // untuk SDM_Jadwal
+    hari: String,
     #[serde(default)]
-    shift: String,   // untuk SDM_Jadwal
+    shift: String,
 }
 
 fn default_tipe() -> String {
@@ -50,6 +50,13 @@ struct Claims<'a> {
     aud: &'a str,
     exp: u64,
     iat: u64,
+}
+
+fn json_resp(status: StatusCode, body: &str) -> Result<Response<ResponseBody>, Error> {
+    Ok(Response::builder()
+        .status(status)
+        .header("Content-Type", "application/json")
+        .body(ResponseBody::from(body.to_string()))?)
 }
 
 async fn get_google_token(client: &Client, sa: &ServiceAccount) -> Result<String, String> {
@@ -150,32 +157,46 @@ async fn tambah_baris_sheet(
     Ok(())
 }
 
-pub async fn handler(req: Request) -> Result<Response<Body>, Error> {
+pub async fn handler(req: Request) -> Result<Response<ResponseBody>, Error> {
     if req.method() != "POST" {
-        return Ok(Response::builder()
-            .status(StatusCode::METHOD_NOT_ALLOWED)
-            .body(Body::from("Method Not Allowed"))?);
+        return json_resp(StatusCode::METHOD_NOT_ALLOWED, r#"{"error":"Method Not Allowed"}"#);
     }
 
     let body_bytes = req.into_body().collect().await?.to_bytes();
     let payload: BatchPayload = match serde_json::from_slice(&body_bytes) {
         Ok(p) => p,
         Err(e) => {
-            return Ok(Response::builder()
-                .status(StatusCode::BAD_REQUEST)
-                .body(Body::from(format!("Format JSON tidak valid: {}", e)))?);
+            return json_resp(
+                StatusCode::BAD_REQUEST,
+                &json!({ "error": format!("Format JSON tidak valid: {}", e) }).to_string(),
+            );
         }
     };
 
-    // Samakan nama env var di bawah jika core/lib.rs Anda memakai nama berbeda
-    let sheet_id = env::var("GOOGLE_SHEETS_ID")
+    let sheet_id = match env::var("GOOGLE_SHEETS_ID")
         .or_else(|_| env::var("SPREADSHEET_ID"))
         .or_else(|_| env::var("SHEET_ID"))
-        .map_err(|_| Error::from("Env ID Spreadsheet belum diatur"))?;
+    {
+        Ok(v) => v,
+        Err(_) => {
+            return json_resp(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                r#"{"error":"Env ID Spreadsheet belum diatur"}"#,
+            );
+        }
+    };
 
-    let sa_json = env::var("GOOGLE_SERVICE_ACCOUNT_JSON")
+    let sa_json = match env::var("GOOGLE_SERVICE_ACCOUNT_JSON")
         .or_else(|_| env::var("SERVICE_ACCOUNT_JSON"))
-        .map_err(|_| Error::from("Env Service Account JSON belum diatur"))?;
+    {
+        Ok(v) => v,
+        Err(_) => {
+            return json_resp(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                r#"{"error":"Env Service Account JSON belum diatur"}"#,
+            );
+        }
+    };
 
     let sa: ServiceAccount = serde_json::from_str(&sa_json)?;
     let client = Client::new();
@@ -183,9 +204,10 @@ pub async fn handler(req: Request) -> Result<Response<Body>, Error> {
     let token = match get_google_token(&client, &sa).await {
         Ok(t) => t,
         Err(e) => {
-            return Ok(Response::builder()
-                .status(StatusCode::INTERNAL_SERVER_ERROR)
-                .body(Body::from(e))?);
+            return json_resp(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                &json!({ "error": e }).to_string(),
+            );
         }
     };
 
@@ -211,9 +233,10 @@ pub async fn handler(req: Request) -> Result<Response<Body>, Error> {
             .collect();
 
         if let Err(e) = tambah_baris_sheet(&client, &token, &sheet_id, "SDM_Absensi", nilai).await {
-            return Ok(Response::builder()
-                .status(StatusCode::INTERNAL_SERVER_ERROR)
-                .body(Body::from(e))?);
+            return json_resp(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                &json!({ "error": e }).to_string(),
+            );
         }
     }
 
@@ -228,19 +251,17 @@ pub async fn handler(req: Request) -> Result<Response<Body>, Error> {
             .collect();
 
         if let Err(e) = tambah_baris_sheet(&client, &token, &sheet_id, "SDM_Jadwal", nilai).await {
-            return Ok(Response::builder()
-                .status(StatusCode::INTERNAL_SERVER_ERROR)
-                .body(Body::from(e))?);
+            return json_resp(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                &json!({ "error": e }).to_string(),
+            );
         }
     }
 
-    Ok(Response::builder()
-        .status(StatusCode::OK)
-        .header("Content-Type", "application/json")
-        .body(Body::from(r#"{"ok":true}"#))?)
+    json_resp(StatusCode::OK, r#"{"ok":true}"#)
 }
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {
-    run(handler).await
+    run(service_fn(handler)).await
 }
