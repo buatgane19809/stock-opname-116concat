@@ -19,7 +19,7 @@
     mesh: 'g-violet',
     ikon: 'people',
     beranda: 'jadwal',
-    urutan: 20,
+    urutan: 25,
     angka: () => ['4 Staf', '06:00 – 22:00'],
     nav: [
       ['SDM & Kepegawaian', [
@@ -118,9 +118,13 @@
       }
     },
     async saatKirim(items) {
-      const r = await fetch('/api/sdm_batch', {
+      const token = localStorage.getItem('portal:token') || localStorage.getItem('so_token') || '';
+      const r = await fetch('/api/db?f=sdm', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': 'Bearer ' + token } : {})
+        },
         body: JSON.stringify({ baris: items.map((x) => x.data) })
       });
       if (!r.ok) throw new Error('HTTP ' + r.status);
