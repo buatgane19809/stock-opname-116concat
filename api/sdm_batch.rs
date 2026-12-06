@@ -1,12 +1,12 @@
 use http_body_util::BodyExt;
 use jsonwebtoken::{encode, Algorithm, EncodingKey, Header};
-use reqwest::Client;
+use reqwest::{Client, StatusCode};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashSet;
 use std::env;
 use std::time::{SystemTime, UNIX_EPOCH};
-use vercel_runtime::{run, service_fn, Error, Request, Response, ResponseBody, StatusCode};
+use vercel_runtime::{run, service_fn, Error, Request, Response, ResponseBody};
 
 #[derive(Deserialize)]
 struct BatchPayload {
