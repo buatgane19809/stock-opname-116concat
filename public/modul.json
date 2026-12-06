@@ -1,0 +1,17 @@
+{
+  "nama": "Modul SDM Kopi 116",
+  "versi": "1.0.0",
+  "penulis": "Kopi 116 Condongcatur",
+  "modul": [
+    {
+      "id": "sdm",
+      "nama": "SDM & Kepegawaian",
+      "ket": "Jadwal shift, absensi harian, dan pengajuan izin.",
+      "mesh": "g-violet",
+      "ikon": "people",
+      "angka": ["4 Staf", "06:00 – 22:00"],
+      "urutan": 20,
+      "skrip": "modul-sdm/sdm.js"
+    }
+  ]
+}
