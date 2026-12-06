@@ -11,7 +11,6 @@
 //!      Simpan batch absensi & jadwal modul SDM ke tab SDM_Absensi dan SDM_Jadwal.
 //! Header: Authorization: Bearer <token>
 
-use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use so_core::induk::{self, Jenis, RUMUS_STOK, TEMPLATE};
 use so_core::*;
@@ -45,7 +44,22 @@ async fn jalan(req: Request) -> AppResult<Value> {
     match f.as_str() {
         "siapkan" => siapkan(&sheets, body.get("coba").and_then(Value::as_bool).unwrap_or(false)).await,
         "kunci" => kunci(&sheets, body.get("pasang").and_then(Value::as_bool)).await,
-        "impor" => impor(&sheets, serde_json::from_value(body).map_err(|e| AppError::bad_request(format!("Data impor tidak valid: {e}")))?).await,
+        "impor" => {
+            let jenis = body
+                .get("jenis")
+                .and_then(Value::as_str)
+                .ok_or_else(|| AppError::bad_request("Data impor tidak valid: jenis kosong"))?
+                .to_string();
+            let data: Vec> = body
+                .get("data")
+                .and_then(Value::as_array)
+                .ok_or_else(|| AppError::bad_request("Data impor tidak valid: data bukan array"))?
+                .iter()
+                .filter_map(|v| v.as_object().cloned())
+                .collect();
+            let coba = body.get("coba").and_then(Value::as_bool).unwrap_or(false);
+            impor(&sheets, BodyImpor { jenis, data, coba }).await
+        }
         "sdm" => sdm_simpan(&sheets, &body).await,
         _ => Err(AppError::bad_request("Fungsi tidak dikenal.")),
     }
@@ -88,8 +102,8 @@ async fn siapkan(sheets: &Sheets, coba: bool) -> AppResult<Value> {
     let judul_now = if refs.is_empty() { vec![] } else { sheets.batch_get(&refs, "FORMATTED_VALUE").await? };
 
     let mut laporan = Vec::new();
-    let mut tab_baru = Vec::new(); // request addSheet
-    let mut perlebar = Vec::new(); // request appendDimension
+    let mut tab_baru = Vec::new();
+    let mut perlebar = Vec::new();
     let mut tulis_raw: Vec<(String, Vec<Vec<Value>>)> = Vec::new();
     let mut tulis_rumus: Vec<(String, Vec<Vec<Value>>)> = Vec::new();
 
@@ -127,7 +141,6 @@ async fn siapkan(sheets: &Sheets, coba: bool) -> AppResult<Value> {
                         }
                         diisi.push(*h);
                     } else if *tab == "Master_Barang" && i == 12 && now == "Harga_Satuan" {
-                        // Nama lama kolom M: diganti ke nama resmi.
                         tulis_raw.push((sel, vec![vec![json!(h)]]));
                         diisi.push(*h);
                     } else if !now.eq_ignore_ascii_case(h) {
@@ -174,8 +187,8 @@ async fn siapkan(sheets: &Sheets, coba: bool) -> AppResult<Value> {
 
 async fn kunci(sheets: &Sheets, pasang: Option<bool>) -> AppResult<Value> {
     let v = sheets.meta("sheets(properties(sheetId,title),protectedRanges(protectedRangeId,description))").await?;
-    let mut milik_kita = Vec::new(); // (sheetId, protectedRangeId)
-    let mut tab_template = Vec::new(); // (sheetId, title)
+    let mut milik_kita = Vec::new();
+    let mut tab_template = Vec::new();
     for s in v.get("sheets").and_then(Value::as_array).cloned().unwrap_or_default() {
         let id = s.pointer("/properties/sheetId").and_then(Value::as_i64).unwrap_or(-1);
         let judul = s.pointer("/properties/title").and_then(Value::as_str).unwrap_or_default().to_string();
@@ -225,11 +238,9 @@ async fn kunci(sheets: &Sheets, pasang: Option<bool>) -> AppResult<Value> {
 // Impor hasil migrasi
 // ---------------------------------------------------------------------------
 
-#[derive(Deserialize)]
 struct BodyImpor {
     jenis: String,
     data: Vec>,
-    #[serde(default)]
     coba: bool,
 }
 
@@ -251,7 +262,6 @@ async fn impor(sheets: &Sheets, body: BodyImpor) -> AppResult<Value> {
         return Ok(hasil);
     }
 
-    // Cadangan dulu: salin tab tujuan apa adanya.
     let (y, m, d) = restock::civil_from_serial(restock::now_serial());
     let dasar = format!("Cadangan_{y:04}{m:02}{d:02}_{}", j.tab());
     let mut nama = dasar.clone();
