@@ -15,7 +15,6 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use so_core::induk::{self, Jenis, RUMUS_STOK, TEMPLATE};
 use so_core::*;
-use std::collections::HashSet;
 use vercel_runtime::{Error, Request, run, service_fn};
 
 #[tokio::main]
@@ -318,47 +317,29 @@ async fn sdm_simpan(sheets: &Sheets, body: Value) -> AppResult<Value> {
         }
     }
 
+    let mut ditambah = 0;
+
     if !absensi.is_empty() {
         let ada = sheets.batch_get(&["SDM_Absensi!A2:A"], "FORMATTED_VALUE").await.unwrap_or_default();
-        let mut eksisting = HashSet::new();
-        if let Some(rows) = ada.first() {
-            for r in rows {
-                let id_str = cell_str(r.first());
-                if !id_str.is_empty() {
-                    eksisting.insert(id_str);
-                }
-            }
-        }
+        let eksisting = existing_ids(ada.first().map(Vec::as_slice).unwrap_or(&[]));
         let nilai: Vec<Vec<Value>> = absensi
             .into_iter()
             .filter(|b| !eksisting.contains(&b.id))
-            .map(|b| vec![json!(b.id), json!(b.waktu), json!(b.petugas), json!(b.jenis), json!(b.tanggal)])
+            .map(|b| vec![txt(&b.id), datetime_cell(&b.waktu), txt(&b.petugas), txt(&b.jenis), datetime_cell(&b.tanggal)])
             .collect();
-        if !nilai.is_empty() {
-            sheets.append_rows("SDM_Absensi", nilai).await?;
-        }
+        ditambah += sheets.append("SDM_Absensi", nilai).await?;
     }
 
     if !jadwal.is_empty() {
         let ada = sheets.batch_get(&["SDM_Jadwal!A2:A"], "FORMATTED_VALUE").await.unwrap_or_default();
-        let mut eksisting = HashSet::new();
-        if let Some(rows) = ada.first() {
-            for r in rows {
-                let id_str = cell_str(r.first());
-                if !id_str.is_empty() {
-                    eksisting.insert(id_str);
-                }
-            }
-        }
+        let eksisting = existing_ids(ada.first().map(Vec::as_slice).unwrap_or(&[]));
         let nilai: Vec<Vec<Value>> = jadwal
             .into_iter()
             .filter(|b| !eksisting.contains(&b.id))
-            .map(|b| vec![json!(b.id), json!(b.minggu), json!(b.petugas), json!(b.hari), json!(b.shift)])
+            .map(|b| vec![txt(&b.id), txt(&b.minggu), txt(&b.petugas), txt(&b.hari), txt(&b.shift)])
             .collect();
-        if !nilai.is_empty() {
-            sheets.append_rows("SDM_Jadwal", nilai).await?;
-        }
+        ditambah += sheets.append("SDM_Jadwal", nilai).await?;
     }
 
-    Ok(json!({ "ok": true }))
+    Ok(json!({ "ok": true, "ditambah": ditambah }))
 }
