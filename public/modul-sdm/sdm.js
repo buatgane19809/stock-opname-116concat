@@ -11,7 +11,7 @@
   ));
 
   Portal.daftarModul({
-    id: 'sdm',
+    id: 'sdm-lengkap',
     nama: 'SDM & Kepegawaian',
     ket: 'Jadwal shift, absensi harian, dan pengajuan izin.',
     status: 'Aktif',
