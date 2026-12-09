@@ -293,6 +293,8 @@ async fn sdm_simpan(sheets: &Sheets, body: &Value) -> AppResult<Value> {
         let ada = sheets.batch_get(&["SDM_Absensi!A2:A"], "FORMATTED_VALUE").await.unwrap_or_default();
         let eksisting = existing_ids(ada.first().map(Vec::as_slice).unwrap_or(&[]));
         let mut nilai = Vec::new();
+        let mut per_karyawan: Vec<(String, Vec<Vec<Value>>)> = Vec::new();
+
         for b in absensi {
             let id = b.get("id").and_then(Value::as_str).unwrap_or("").trim();
             if id.is_empty() || eksisting.contains(id) {
@@ -303,8 +305,34 @@ async fn sdm_simpan(sheets: &Sheets, body: &Value) -> AppResult<Value> {
             let jenis = b.get("jenis").and_then(Value::as_str).unwrap_or("");
             let tanggal = b.get("tanggal").and_then(Value::as_str).unwrap_or("");
             nilai.push(vec![txt(id), datetime_cell(waktu), txt(petugas), txt(jenis), datetime_cell(tanggal)]);
+
+            let tab = match petugas.trim().to_ascii_lowercase().as_str() {
+                "nico" => Some("Nico"),
+                "rere" => Some("Rere"),
+                "akbar" => Some("Akbar"),
+                _ => None,
+            };
+            let col = match jenis {
+                "Jam Masuk 1" => Some("C"),
+                "Jam Keluar 1" => Some("D"),
+                "Jam Masuk 2" => Some("E"),
+                "Jam Keluar 2" => Some("F"),
+                _ => None,
+            };
+            let hari = tanggal
+                .split('-')
+                .nth(2)
+                .and_then(|d| d.parse::<usize>().ok())
+                .filter(|&d| (1..=31).contains(&d));
+
+            if let (Some(t), Some(c), Some(h)) = (tab, col, hari) {
+                per_karyawan.push((format!("{t}!{c}{}", 5 + h), vec![vec![txt(waktu)]]));
+            }
         }
         ditambah += sheets.append("SDM_Absensi", nilai).await?;
+        if !per_karyawan.is_empty() {
+            sheets.update_values_mode(per_karyawan, "USER_ENTERED").await?;
+        }
     }
 
     if !jadwal.is_empty() {
