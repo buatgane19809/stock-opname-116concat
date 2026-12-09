@@ -9,7 +9,7 @@ import { ambilJSON, toast, Lingkup } from '../modul/konteks'
 import { peringatan } from '../modul/peristiwa'
 import { pastikanDimuat, useDaftarModul, useDaftarWidget, type Modul, type WidgetDef } from '../modul/registri'
 import KananAtas from './KananAtas'
-import { Lembar, Logo, useBrand, useTahanAnimasi } from './umum'
+import { Logo, useBrand, useTahanAnimasi } from './umum'
 
 export default function PortalDepan() {
   const { session, online, pendingCount } = useApp()
@@ -17,7 +17,6 @@ export default function PortalDepan() {
   const modul = useDaftarModul()
   const widget = useDaftarWidget()
   const antreModul = useJumlahAntreanModul()
-  const [caraPasang, setCaraPasang] = useState(false)
   useTahanAnimasi('portal')
   const tgl = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
   const namaDepan = (session?.nama ?? '').split(/\s+/)[0]
@@ -50,22 +49,6 @@ export default function PortalDepan() {
           {modul.map((m) => (
             <KartuModul key={m.id} m={m} />
           ))}
-          <div className="pm add" onClick={() => setCaraPasang(true)}>
-            <div className="vis">
-              <span className="gi">
-                <Ikon n="plus" />
-              </span>
-              <span>Modul lainnya</span>
-            </div>
-            <div className="body">
-              <h3>Tambah modul</h3>
-              <p>Keuangan, produksi, atau apa pun. Pasang lewat berkas pengaturan modul.</p>
-              <div className="act">
-                <span className="tiny">Tempat masih kosong</span>
-                <button className="btn">Cara pasang</button>
-              </div>
-            </div>
-          </div>
         </div>
 
         <div className="p-sec">
@@ -87,7 +70,6 @@ export default function PortalDepan() {
           </span>
         </div>
       </main>
-      <CaraPasang buka={caraPasang} onTutup={() => setCaraPasang(false)} />
     </section>
   )
 }
@@ -224,30 +206,4 @@ function WidgetKomunitas({ w }: { w: WidgetDef }) {
     return () => lingkup.bersihkan()
   }, [w, n])
   return <div ref={ref} style={{ display: 'contents' }} />
-}
-
-function CaraPasang({ buka, onTutup }: { buka: boolean; onTutup: () => void }) {
-  return (
-    <Lembar buka={buka} onTutup={onTutup} judul="Cara pasang modul tambahan">
-      <ol className="list" style={{ listStyle: 'none' }}>
-        {[
-          ['1', 'Salin folder modul ke public/modul/ di kode aplikasimu (GitHub).'],
-          ['2', 'Tambahkan isinya ke berkas public/modul/modul.json.'],
-          ['3', 'Simpan. Vercel otomatis memperbarui aplikasi, lalu kartu modul baru muncul di sini.'],
-        ].map(([n, t]) => (
-          <li key={n} className="li">
-            <span className="ic" style={{ background: 'var(--brand)' }}>
-              {n}
-            </span>
-            <span className="tx">
-              <small style={{ fontSize: 13, color: 'var(--ink)' }}>{t}</small>
-            </span>
-          </li>
-        ))}
-      </ol>
-      <p className="gf">
-        Panduan lengkap untuk pembuat modul ada di berkas <b>docs/PANDUAN-MODUL.md</b>. Demi keamanan, modul hanya bisa dimuat dari alamat aplikasimu sendiri.
-      </p>
-    </Lembar>
-  )
 }
