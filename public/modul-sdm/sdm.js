@@ -353,24 +353,6 @@
           };
         }
       },
-
-          el.onclick = (e) => {
-            const btn = e.target.closest('button[data-aksi]');
-            if (!btn) return;
-            const petugas = el.querySelector('#sdm-petugas').value;
-            const jenis = btn.dataset.aksi;
-            const waktu = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-            const idBaris = `sdm-${Date.now()}`;
-            const entri = { id: idBaris, tipe: 'absensi', petugas, jenis, waktu, tanggal: new Date().toISOString().slice(0, 10) };
-
-            const baru = [...ctx.ambil('log_absen', []), entri];
-            ctx.simpan('log_absen', baru);
-            ctx.antrean.tambah(idBaris, entri);
-            ctx.toast(`Absen ${jenis} ${petugas} (${waktu}) tersimpan`);
-            this.render(el, ctx);
-          };
-        }
-      },
       pengajuan: {
         judul: 'Pengajuan',
         ikon: 'doc',
