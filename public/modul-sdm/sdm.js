@@ -226,7 +226,7 @@
           };
         }
       },
-           absensi: {
+      absensi: {
         judul: 'Absensi',
         ikon: 'check',
         render(el, ctx) {
@@ -235,6 +235,9 @@
           }
           const gps = this._gps;
           const log = ctx.ambil('log_absen', []);
+          const JENIS_ABSEN = ['Jam Masuk 1', 'Jam Keluar 1', 'Jam Masuk 2', 'Jam Keluar 2'];
+          const petugasDipilih = this._petugas || STAF[0].nama;
+          const jenisDipilih = this._jenis || JENIS_ABSEN[0];
 
           const ambilGPS = (tampilkanToast = false) => {
             if (!navigator.geolocation) {
@@ -272,11 +275,9 @@
             setTimeout(() => ambilGPS(false), 0);
           }
 
-          const petugasDipilih = this._petugas || STAF[0].nama;
-
           el.innerHTML = `
             <h1 class="h1">Absensi Harian</h1>
-            <p class="lead">Catat Jam Masuk 1/2 & Jam Keluar 1/2 beserta lokasi GPS.</p>
+            <p class="lead">Pilih petugas, jenis jam absen, pastikan GPS aktif, lalu tekan Submit.</p>
             <div class="card" style="padding:16px;margin-bottom:16px">
               <div class="gh" style="margin-top:0">Pilih Petugas</div>
               <select id="sdm-petugas" style="width:100%;padding:10px;margin:8px 0 12px;border-radius:10px">
@@ -293,13 +294,20 @@
                 </button>
               </div>
 
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-                <button type="button" class="btn brand lg" data-aksi="Jam Masuk 1">Jam Masuk 1</button>
-                <button type="button" class="btn lg" data-aksi="Jam Keluar 1">Jam Keluar 1</button>
-                <button type="button" class="btn brand lg" data-aksi="Jam Masuk 2">Jam Masuk 2</button>
-                <button type="button" class="btn lg" data-aksi="Jam Keluar 2">Jam Keluar 2</button>
+              <div class="tiny muted" style="margin-bottom:6px">Pilih Jenis Absen</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">
+                ${JENIS_ABSEN.map((j) => `
+                  <button type="button" class="btn ${j === jenisDipilih ? 'brand' : ''}" data-pilih-jenis="${esc(j)}">
+                    ${esc(j)}
+                  </button>
+                `).join('')}
               </div>
+
+              <button type="button" id="sdm-absen-submit" class="btn brand lg" style="width:100%" ${this._mengirim ? 'disabled' : ''}>
+                ${this._mengirim ? 'Mengirim...' : `Submit (${esc(jenisDipilih)})`}
+              </button>
             </div>
+
             <div class="gh">Riwayat Hari Ini (${log.length})</div>
             <div class="list" id="sdm-daftar-absen">
               ${log.length === 0
@@ -323,17 +331,26 @@
             this._petugas = e.target.value;
           };
 
-          el.onclick = (e) => {
+          el.onclick = async (e) => {
             if (e.target.closest('#sdm-gps-refresh')) {
               ambilGPS(true);
               return;
             }
-            const btn = e.target.closest('button[data-aksi]');
-            if (!btn) return;
+
+            const btnJenis = e.target.closest('button[data-pilih-jenis]');
+            if (btnJenis) {
+              this._jenis = btnJenis.dataset.pilihJenis;
+              this.render(el, ctx);
+              return;
+            }
+
+            if (!e.target.closest('#sdm-absen-submit') || this._mengirim) return;
+
             const petugas = el.querySelector('#sdm-petugas').value;
             this._petugas = petugas;
-            const jenis = btn.dataset.aksi;
+            const jenis = this._jenis || JENIS_ABSEN[0];
             const waktu = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }).replace(/\./g, ':');
+            const tanggal = new Date().toLocaleDateString('en-CA');
             const idBaris = `sdm-${Date.now()}`;
             const entri = {
               id: idBaris,
@@ -341,15 +358,34 @@
               petugas,
               jenis,
               waktu,
-              tanggal: new Date().toISOString().slice(0, 10),
+              tanggal,
               ...(gps.lat != null ? { lat: gps.lat, lng: gps.lng, akurasi: gps.akurasi } : {})
             };
 
             const baru = [...ctx.ambil('log_absen', []), entri];
             ctx.simpan('log_absen', baru);
-            ctx.antrean.tambah(idBaris, entri);
-            ctx.toast(`${jenis} ${petugas} (${waktu}) tersimpan`);
+            this._mengirim = true;
             this.render(el, ctx);
+
+            try {
+              const token = localStorage.getItem('portal:token') || localStorage.getItem('so_token') || '';
+              const r = await fetch('/api/db?f=sdm', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  ...(token ? { 'Authorization': 'Bearer ' + token } : {})
+                },
+                body: JSON.stringify({ baris: [entri] })
+              });
+              if (!r.ok) throw new Error('HTTP ' + r.status);
+              ctx.toast(`${jenis} ${petugas} (${waktu}) berhasil dikirim`);
+            } catch (_) {
+              ctx.antrean.tambah(idBaris, entri);
+              ctx.toast(`${jenis} ${petugas} (${waktu}) masuk antrean (tekan Kirim hasil)`);
+            } finally {
+              this._mengirim = false;
+              this.render(el, ctx);
+            }
           };
         }
       },
