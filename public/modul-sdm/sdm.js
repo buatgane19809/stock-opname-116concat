@@ -1,9 +1,8 @@
  (() => {
-  const STAF = [
-    { nama: 'Sadam', peran: 'Fulltime (8 jam)' },
-    { nama: 'Nico', peran: 'Fulltime (8 jam)' },
-    { nama: 'Akbar', peran: 'Parttime (6 jam)' },
-    { nama: 'Rere', peran: 'Parttime (6 jam)' }
+    const STAF = [
+    { nama: 'Nico', peran: 'Part-time (6 jam)' },
+    { nama: 'Rere', peran: 'Part-time (6 jam)' },
+    { nama: 'Akbar', peran: 'Part-time (6 jam)' }
   ];
 
   const HARI = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
@@ -73,7 +72,7 @@
     ikon: 'people',
     beranda: 'jadwal',
     urutan: 25,
-    angka: () => ['4 Staf', '06:00 – 22:00'],
+    angka: () => ['3 Staf', '06:00 – 22:00'],
     nav: [
       ['SDM & Kepegawaian', [
         ['jadwal', 'Jadwal kerja', 'cal'],
@@ -227,22 +226,78 @@
           };
         }
       },
-      absensi: {
+           absensi: {
         judul: 'Absensi',
         ikon: 'check',
         render(el, ctx) {
+          if (!this._gps) {
+            this._gps = { status: 'idle', lat: null, lng: null, akurasi: null, waktu: '', pesan: 'Belum diambil' };
+          }
+          const gps = this._gps;
           const log = ctx.ambil('log_absen', []);
+
+          const ambilGPS = (tampilkanToast = false) => {
+            if (!navigator.geolocation) {
+              gps.status = 'error';
+              gps.pesan = 'Browser tidak mendukung GPS.';
+              this.render(el, ctx);
+              return;
+            }
+            gps.status = 'loading';
+            gps.pesan = 'Mengambil lokasi GPS...';
+            this.render(el, ctx);
+
+            navigator.geolocation.getCurrentPosition(
+              (pos) => {
+                gps.status = 'ok';
+                gps.lat = Number(pos.coords.latitude.toFixed(6));
+                gps.lng = Number(pos.coords.longitude.toFixed(6));
+                gps.akurasi = Math.round(pos.coords.accuracy);
+                gps.waktu = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).replace(/\./g, ':');
+                gps.pesan = `${gps.lat}, ${gps.lng} (±${gps.akurasi} m)`;
+                if (tampilkanToast) ctx.toast('Lokasi GPS diperbarui');
+                this.render(el, ctx);
+              },
+              (err) => {
+                gps.status = 'error';
+                gps.pesan = err.code === 1 ? 'Izin lokasi ditolak. Aktifkan izin GPS browser.' : 'Gagal mengambil lokasi GPS.';
+                if (tampilkanToast) ctx.toast(gps.pesan);
+                this.render(el, ctx);
+              },
+              { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+            );
+          };
+
+          if (gps.status === 'idle') {
+            setTimeout(() => ambilGPS(false), 0);
+          }
+
+          const petugasDipilih = this._petugas || STAF[0].nama;
+
           el.innerHTML = `
             <h1 class="h1">Absensi Harian</h1>
-            <p class="lead">Catat jam masuk & pulang tanpa batas GPS ketat.</p>
+            <p class="lead">Catat Jam Masuk 1/2 & Jam Keluar 1/2 beserta lokasi GPS.</p>
             <div class="card" style="padding:16px;margin-bottom:16px">
               <div class="gh" style="margin-top:0">Pilih Petugas</div>
               <select id="sdm-petugas" style="width:100%;padding:10px;margin:8px 0 12px;border-radius:10px">
-                ${STAF.map((s) => `<option value="${esc(s.nama)}">${esc(s.nama)} — ${esc(s.peran)}</option>`).join('')}
+                ${STAF.map((s) => `<option value="${esc(s.nama)}" ${s.nama === petugasDipilih ? 'selected' : ''}>${esc(s.nama)} — ${esc(s.peran)}</option>`).join('')}
               </select>
-              <div style="display:flex;gap:8px">
-                <button type="button" class="btn brand lg" data-aksi="Masuk" style="flex:1">Jam Masuk</button>
-                <button type="button" class="btn lg" data-aksi="Pulang" style="flex:1">Jam Pulang</button>
+
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:10px;background:var(--card2);margin-bottom:12px">
+                <div style="min-width:0">
+                  <div class="tiny muted">Lokasi GPS ${gps.waktu ? `• ${esc(gps.waktu)}` : ''}</div>
+                  <div style="font-size:12.5px;font-weight:500;word-break:break-word">${esc(gps.pesan)}</div>
+                </div>
+                <button type="button" id="sdm-gps-refresh" class="btn" ${gps.status === 'loading' ? 'disabled' : ''}>
+                  ${gps.status === 'loading' ? 'Memuat...' : 'Refresh GPS'}
+                </button>
+              </div>
+
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                <button type="button" class="btn brand lg" data-aksi="Jam Masuk 1">Jam Masuk 1</button>
+                <button type="button" class="btn lg" data-aksi="Jam Keluar 1">Jam Keluar 1</button>
+                <button type="button" class="btn brand lg" data-aksi="Jam Masuk 2">Jam Masuk 2</button>
+                <button type="button" class="btn lg" data-aksi="Jam Keluar 2">Jam Keluar 2</button>
               </div>
             </div>
             <div class="gh">Riwayat Hari Ini (${log.length})</div>
@@ -253,14 +308,51 @@
                     <div class="li">
                       <div>
                         <strong>${esc(item.petugas)}</strong>
-                        <div class="tiny muted">${esc(item.waktu)}</div>
+                        <div class="tiny muted">
+                          ${esc(item.waktu)}${item.lat != null ? ` • GPS: ${esc(item.lat)}, ${esc(item.lng)}` : ''}
+                        </div>
                       </div>
-                      <span class="chip ${item.jenis === 'Masuk' ? 'ok' : 'warn'}">${esc(item.jenis)}</span>
+                      <span class="chip ${String(item.jenis).includes('Masuk') ? 'ok' : 'warn'}">${esc(item.jenis)}</span>
                     </div>
                   `).join('')
               }
             </div>
           `;
+
+          el.querySelector('#sdm-petugas').onchange = (e) => {
+            this._petugas = e.target.value;
+          };
+
+          el.onclick = (e) => {
+            if (e.target.closest('#sdm-gps-refresh')) {
+              ambilGPS(true);
+              return;
+            }
+            const btn = e.target.closest('button[data-aksi]');
+            if (!btn) return;
+            const petugas = el.querySelector('#sdm-petugas').value;
+            this._petugas = petugas;
+            const jenis = btn.dataset.aksi;
+            const waktu = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }).replace(/\./g, ':');
+            const idBaris = `sdm-${Date.now()}`;
+            const entri = {
+              id: idBaris,
+              tipe: 'absensi',
+              petugas,
+              jenis,
+              waktu,
+              tanggal: new Date().toISOString().slice(0, 10),
+              ...(gps.lat != null ? { lat: gps.lat, lng: gps.lng, akurasi: gps.akurasi } : {})
+            };
+
+            const baru = [...ctx.ambil('log_absen', []), entri];
+            ctx.simpan('log_absen', baru);
+            ctx.antrean.tambah(idBaris, entri);
+            ctx.toast(`${jenis} ${petugas} (${waktu}) tersimpan`);
+            this.render(el, ctx);
+          };
+        }
+      },
 
           el.onclick = (e) => {
             const btn = e.target.closest('button[data-aksi]');
