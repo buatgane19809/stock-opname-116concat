@@ -22,7 +22,25 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
   ));
-
+  const ambilToken = () => new Promise((resolve) => {
+    try {
+      const req = indexedDB.open('keyval-store');
+      req.onerror = () => resolve('');
+      req.onsuccess = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('keyval')) {
+          db.close();
+          return resolve('');
+        }
+        const tx = db.transaction('keyval', 'readonly');
+        const g = tx.objectStore('keyval').get('session');
+        g.onsuccess = () => { db.close(); resolve(g.result?.token || ''); };
+        g.onerror = () => { db.close(); resolve(''); };
+      };
+    } catch (_) {
+      resolve('');
+    }
+  });
   const labelMingguDefault = () => {
     const d = new Date();
     const diff = d.getDate() - d.getDay() + (d.getDay() === 0 ? -6 : 1);
@@ -402,7 +420,7 @@
       }
     },
     async saatKirim(items) {
-      const token = localStorage.getItem('portal:token') || localStorage.getItem('so_token') || '';
+      const token = await ambilToken();
       const r = await fetch('/api/db?f=sdm', {
         method: 'POST',
         headers: {
