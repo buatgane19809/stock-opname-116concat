@@ -386,7 +386,7 @@
             this.render(el, ctx);
 
             try {
-              const token = localStorage.getItem('portal:token') || localStorage.getItem('so_token') || '';
+              const token = await ambilToken();
               const r = await fetch('/api/db?f=sdm', {
                 method: 'POST',
                 headers: {
